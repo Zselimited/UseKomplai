@@ -1,8 +1,10 @@
 "use client";
 
-import { STATUS_LABELS, type ObligationStatus } from "@/lib/complianceEngine";
-import { buildOfficerWhatsAppLink } from "@/lib/whatsapp";
-import { IconCheckCircle, IconAlertCircle, IconHelpCircle, IconChevronDown } from "@/components/icons";
+import { type AreaVerdict, type ObligationStatus } from "@/lib/complianceEngine";
+import type { TrackerState } from "@/lib/filingSchedule";
+import FilingTracker from "./FilingTracker";
+import { buildOfficerSupportLink, type OfficerContact } from "@/lib/whatsapp";
+import { IconCheckCircle, IconAlertCircle, IconHelpCircle, IconArrowRight } from "@/components/icons";
 import Modal from "@/components/Modal";
 import QuickAnswerForm, { type QuickAnswerValues } from "./QuickAnswerForm";
 
@@ -10,48 +12,25 @@ export type ObligationCardData = {
   code: string;
   name: string;
   status: ObligationStatus | null;
+  verdict: AreaVerdict;
+  /** Badge text, e.g. "Compliant", "Overdue", "Likely applicable". */
+  label: string;
+  hint: string | null;
+  tracker: TrackerState | null;
+  needsFinancialYearEnd: boolean;
   reason: string | null;
   sourceAuthority: string | null;
-  sourceUrl: string | null;
   requiresReview: boolean | null;
   needsAction: boolean;
 };
 
-const THEME: Record<string, { tone: string; Icon: typeof IconCheckCircle }> = {
-  likely_applicable: { tone: "positive", Icon: IconCheckCircle },
-  needs_review: { tone: "warning", Icon: IconAlertCircle },
-  may_apply: { tone: "warning", Icon: IconAlertCircle },
-  not_indicated: { tone: "neutral", Icon: IconHelpCircle },
-  not_enough_info: { tone: "neutral", Icon: IconHelpCircle },
+const THEME: Record<AreaVerdict, { tone: string; Icon: typeof IconCheckCircle }> = {
+  compliant: { tone: "positive", Icon: IconCheckCircle },
+  attention: { tone: "warning", Icon: IconAlertCircle },
+  unregistered: { tone: "warning", Icon: IconAlertCircle },
+  not_applicable: { tone: "neutral", Icon: IconHelpCircle },
+  unavailable: { tone: "neutral", Icon: IconHelpCircle },
 };
-
-function ObligationCardTrigger({ data, index, onOpen }: { data: ObligationCardData; index: number; onOpen: () => void }) {
-  const theme = (data.status && THEME[data.status]) || THEME.not_enough_info;
-  const Icon = theme.Icon;
-  const label = data.status ? STATUS_LABELS[data.status] : "Not yet available";
-
-  return (
-    <button
-      type="button"
-      className={`obligation-card is-${theme.tone}`}
-      style={{ animationDelay: `${index * 70}ms` }}
-      onClick={onOpen}
-    >
-      <span className="obligation-card-trigger">
-        <span className="obligation-icon">
-          <Icon />
-        </span>
-        <span className="obligation-card-trigger-text">
-          <span className="obligation-code">{data.code}</span>
-          <h4>{data.name}</h4>
-        </span>
-        <IconChevronDown className="obligation-chevron" />
-      </span>
-
-      <span className="obligation-status-badge">{label}</span>
-    </button>
-  );
-}
 
 export type ProfileAnswers = QuickAnswerValues;
 
@@ -59,37 +38,25 @@ export function ObligationDetailModal({
   data,
   businessId,
   profileAnswers,
+  contact,
   onClose,
 }: {
   data: ObligationCardData;
   businessId: string;
   profileAnswers: ProfileAnswers;
+  contact: OfficerContact;
   onClose: () => void;
 }) {
-  const theme = (data.status && THEME[data.status]) || THEME.not_enough_info;
+  const theme = THEME[data.verdict];
   const Icon = theme.Icon;
-  const label = data.status ? STATUS_LABELS[data.status] : "Not yet available";
-
-  // Every card gets a confident next step, not just the ones flagged as
-  // needing action — a "not applicable" result is still worth a second
-  // opinion or a pointer to the official rule, not a dead end.
-  let actionPrompt: string;
-  let whatsAppMessage: string;
-  if (data.status === null) {
-    actionPrompt = "Questions about this area?";
-    whatsAppMessage = `Hi, I have a question about ${data.code} (${data.name}) on Rulla.`;
-  } else if (data.needsAction) {
-    actionPrompt = `Need help getting your ${data.code} sorted?`;
-    whatsAppMessage = `Hi, I need help getting my ${data.code} (${data.name}) sorted on Rulla.`;
-  } else {
-    actionPrompt = "Want a Rulla officer to confirm this is right for your business?";
-    whatsAppMessage = `Hi, I'd like a Rulla officer to double-check my ${data.code} (${data.name}) status on Rulla.`;
-  }
-  const whatsAppLink = buildOfficerWhatsAppLink(whatsAppMessage);
+  const isCompliant = data.verdict === "compliant";
+  const showCacRegistration = data.verdict === "unregistered";
+  const area = showCacRegistration ? "CAC Business Registration" : `${data.code} (${data.name})`;
+  const officerLink = buildOfficerSupportLink(contact, area);
 
   return (
     <Modal onClose={onClose}>
-      <div className="modal-detail-head">
+      <div className={`modal-detail-head is-${theme.tone}`}>
         <span className="obligation-icon">
           <Icon />
         </span>
@@ -99,44 +66,60 @@ export function ObligationDetailModal({
         </div>
       </div>
 
-      <span className="obligation-status-badge" style={{ margin: "0 0 1rem" }}>
-        {label}
-      </span>
+      <div className={`modal-verdict is-${theme.tone}`}>
+        <span className="obligation-status-badge">{data.label}</span>
+      </div>
 
       <div className="modal-detail-body">
-        <p>{data.reason ?? "This compliance area isn't implemented yet."}</p>
-        {data.sourceAuthority && <p className="modal-detail-source">Source: {data.sourceAuthority}</p>}
+        {showCacRegistration && (
+          <div className="cac-register-callout">
+            <p>
+              <strong>Your business is not registered with CAC yet.</strong> Registering is the first step to
+              being compliant. A Rulla officer can register it for you.
+            </p>
+            <a href={officerLink} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-officer">
+              Register my business with Rulla
+              <IconArrowRight className="btn-arrow" />
+            </a>
+          </div>
+        )}
+
+        {isCompliant ? (
+          <p>
+            <strong>You&apos;re up to date.</strong>{" "}
+            {data.tracker?.hasRecords
+              ? `Your latest ${data.code} receipt has been checked and verified, and nothing is overdue.`
+              : `Based on your answers, you're keeping up with your ${data.code} obligation, so Rulla counts it as compliant. Mark each filing below to get reminders for the next one.`}
+          </p>
+        ) : (
+          <p>{data.reason ?? "This compliance area isn't implemented yet."}</p>
+        )}
+
+        {data.tracker && (data.verdict === "attention" || data.verdict === "compliant") && (
+          <FilingTracker
+            businessId={businessId}
+            tracker={data.tracker}
+            needsFinancialYearEnd={data.needsFinancialYearEnd}
+          />
+        )}
 
         <QuickAnswerForm businessId={businessId} code={data.code} values={profileAnswers} />
 
-        <p className="modal-action-prompt">{actionPrompt}</p>
-        <div className="modal-action-buttons">
-          {data.sourceUrl && (
-            <a href={data.sourceUrl} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-source">
-              Official source
-            </a>
-          )}
-          <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-officer">
-            Contact a Rulla officer today
-          </a>
-        </div>
+        {/* A fulfilled obligation needs no call to action. */}
+        {!isCompliant && !showCacRegistration && (
+          <>
+            <p className="modal-action-prompt">
+              {data.needsAction ? `Need help getting your ${data.code} sorted?` : "Questions about this area?"}
+            </p>
+            <div className="modal-action-buttons">
+              <a href={officerLink} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-officer">
+                Speak to a Rulla Officer
+                <IconArrowRight className="btn-arrow" />
+              </a>
+            </div>
+          </>
+        )}
       </div>
     </Modal>
-  );
-}
-
-export default function ObligationsGrid({
-  items,
-  onOpenCode,
-}: {
-  items: ObligationCardData[];
-  onOpenCode: (code: string) => void;
-}) {
-  return (
-    <div className="obligation-grid">
-      {items.map((item, i) => (
-        <ObligationCardTrigger key={item.code} data={item} index={i} onOpen={() => onOpenCode(item.code)} />
-      ))}
-    </div>
   );
 }

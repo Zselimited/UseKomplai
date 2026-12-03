@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 /**
  * Adds the .is-visible class (see globals.css .reveal rules) once the
- * element scrolls into view. Pure IntersectionObserver + CSS transitions —
+ * element scrolls into view. Pure IntersectionObserver + CSS transitions -
  * no animation library. Respects prefers-reduced-motion via CSS alone
  * (the .reveal base styles are neutralized in that media query).
  */

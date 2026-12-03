@@ -25,7 +25,7 @@ export default function ResetPasswordPage() {
       <div className="auth-split-form">
         <div className="auth-split-card">
           <h2>New password</h2>
-          <p className="muted">You&apos;re verified — set a new password below.</p>
+          <p className="muted">You&apos;re verified. Set a new password below.</p>
           <ResetPasswordForm />
         </div>
       </div>

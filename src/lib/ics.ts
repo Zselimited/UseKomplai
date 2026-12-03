@@ -1,6 +1,6 @@
 /**
  * Minimal single-event .ics (iCalendar) builder for "add this deadline to
- * your calendar" links — no external calendar API/OAuth needed, just a
+ * your calendar" links, no external calendar API/OAuth needed, just a
  * downloadable file the OS calendar app opens directly.
  */
 function escapeIcsText(value: string): string {

@@ -14,7 +14,7 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
-// Editorial display serif for section headlines, with its own italic —
+// Editorial display serif for section headlines, with its own italic -
 // the thing that made the reference site feel premium/human rather than
 // another flat sans-serif SaaS page.
 const fraunces = Fraunces({
@@ -25,7 +25,7 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  title: "Rulla — Business Compliance Made Simpler",
+  title: "Rulla | Business Compliance Made Simpler",
   description:
     "Understand, assess and organise business compliance with Rulla.",
 };

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { FilingRecord } from "@/lib/filingSchedule";
 
 export type Business = {
   id: string;
@@ -42,17 +43,21 @@ export type UserProfile = {
   full_name: string;
   email: string;
   phone: string | null;
+  role?: string | null;
 };
 
 /**
- * The current user's own profiles row. No filter is needed beyond RLS —
+ * The current user's own profiles row. No filter is needed beyond RLS -
  * profiles_select_own already restricts this to exactly one row
  * (auth.uid() = id), so an unfiltered select behaves like "my profile".
  */
-export async function getUserProfile(supabase: SupabaseClient): Promise<UserProfile | null> {
+export async function getUserProfile(supabase: SupabaseClient, userId: string): Promise<UserProfile | null> {
+  // Filtered by id explicitly: admins can read every profile, so relying on
+  // RLS alone would return more than one row for them.
   const { data, error } = await supabase
     .from("profiles")
-    .select("id, full_name, email, phone")
+    .select("id, full_name, email, phone, role")
+    .eq("id", userId)
     .maybeSingle();
 
   if (error) {
@@ -63,27 +68,31 @@ export async function getUserProfile(supabase: SupabaseClient): Promise<UserProf
 }
 
 /**
- * Returns the first business the current user is a member of (via RLS —
+ * Returns the first business the current user is a member of (via RLS -
  * this can only ever return businesses they legitimately belong to), or
  * null if they have none yet. Rulla only supports one business per user
  * for now, so "first" is effectively "their" business.
  */
-export async function getUserBusiness(
-  supabase: SupabaseClient
-): Promise<Business | null> {
+export async function getUserBusiness(supabase: SupabaseClient, userId: string): Promise<Business | null> {
+  // Joined through business_members on this user explicitly: admins can
+  // read every business, so "first visible business" isn't safe anymore.
   const { data, error } = await supabase
     .from("businesses")
     .select(
-      "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at"
+      "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at, business_members!inner(user_id)"
     )
+    .eq("business_members.user_id", userId)
     .limit(1)
     .maybeSingle();
 
   if (error) {
     throw error;
   }
+  if (!data) return null;
 
-  return data;
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { business_members: _members, ...business } = data as Business & { business_members: unknown };
+  return business;
 }
 
 export async function getBusinessProfile(
@@ -122,7 +131,7 @@ export type EngineRuleRow = {
 /**
  * Fetches every approved rule_version, joined with its stable rule
  * identity. Works both for anonymous visitors (the public assessment) and
- * signed-in users — RLS filters to status = 'approved' either way, so
+ * signed-in users, RLS filters to status = 'approved' either way, so
  * there is exactly one code path for "what rules exist" regardless of who
  * is asking. Returns raw joined rows; callers reshape into EngineRule[]
  * (see complianceEngine.ts) themselves, since the exact `rule_versions`
@@ -192,7 +201,7 @@ export type BusinessObligationRow = {
 
 /**
  * The saved compliance results for one business. This only reads
- * business_obligations rows — it never runs the engine itself. Callers
+ * business_obligations rows, it never runs the engine itself. Callers
  * that need results to reflect the currently approved rules (e.g. the
  * dashboard) must re-run and save them first; see dashboard/page.tsx.
  */
@@ -239,4 +248,67 @@ export async function getBusinessObligations(
       },
     ];
   });
+}
+
+// ---- Filing tracker -----------------------------------------------------------
+
+/**
+ * Filed periods for one business (see the filing_records migration). If
+ * that migration hasn't been run on this database yet, this returns an
+ * empty list instead of failing, so the dashboard keeps working on the
+ * self-reported answers alone.
+ */
+export async function getFilingRecords(supabase: SupabaseClient, businessId: string): Promise<FilingRecord[]> {
+  // Try with the receipt-proof columns first; fall back to the original
+  // columns if that migration hasn't been run yet.
+  const full = await supabase
+    .from("filing_records")
+    .select("id, rule_code, period_end, filed_at, reference, proof_status, proof_path, review_note")
+    .eq("business_id", businessId)
+    .order("period_end", { ascending: false });
+
+  type Row = {
+    id: string;
+    rule_code: string;
+    period_end: string;
+    filed_at: string;
+    reference: string | null;
+    proof_status?: string | null;
+    proof_path?: string | null;
+    review_note?: string | null;
+  };
+
+  let rows: Row[] | null = full.error ? null : (full.data as Row[]);
+  if (!rows) {
+    const basic = await supabase
+      .from("filing_records")
+      .select("id, rule_code, period_end, filed_at, reference")
+      .eq("business_id", businessId)
+      .order("period_end", { ascending: false });
+    if (basic.error) return [];
+    rows = basic.data as Row[];
+  }
+
+  return rows.map((row) => ({
+    id: row.id,
+    ruleCode: row.rule_code,
+    periodEnd: row.period_end,
+    filedAt: row.filed_at,
+    reference: row.reference,
+    proofStatus: (row.proof_status as FilingRecord["proofStatus"]) ?? "none",
+    proofPath: row.proof_path ?? null,
+    reviewNote: row.review_note ?? null,
+  }));
+}
+
+/** 1-12, or null when unknown or the column doesn't exist yet. */
+export async function getFinancialYearEndMonth(supabase: SupabaseClient, businessId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from("business_profiles")
+    .select("financial_year_end_month")
+    .eq("business_id", businessId)
+    .maybeSingle();
+
+  if (error || !data) return null;
+  return (data as { financial_year_end_month: number | null }).financial_year_end_month ?? null;
 }

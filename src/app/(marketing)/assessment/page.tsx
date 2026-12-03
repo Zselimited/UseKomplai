@@ -7,7 +7,7 @@ export const metadata: Metadata = {
     "Answer a few questions and get a preliminary, personalised view of the compliance areas that may apply to your Nigerian business.",
 };
 
-// Public — no login required. This is intentionally NOT in proxy.ts's
+// Public, no login required. This is intentionally NOT in proxy.ts's
 // protected-paths list.
 export default function AssessmentPage() {
   return <AssessmentFlow />;

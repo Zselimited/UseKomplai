@@ -27,7 +27,7 @@ export default async function SignupPage({
           </h1>
           <p>
             Join Nigerian businesses using Rulla to track VAT, PAYE, CAC
-            and more — backed by real regulatory sources, not guesswork.
+            and more, backed by real regulatory sources, not guesswork.
           </p>
         </div>
       </div>

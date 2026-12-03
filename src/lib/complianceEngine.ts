@@ -1,14 +1,14 @@
 /**
  * The Rulla compliance rule engine.
  *
- * This file is deliberately generic. It contains no area-specific logic —
+ * This file is deliberately generic. It contains no area-specific logic -
  * no "if VAT", no "if PAYE". It only knows how to read the `conditions`
  * JSON stored on a rule_versions row (see the migration comment for the
  * exact shape) and compare it against a business's profile. All actual
  * regulatory logic lives in the database as data, not here as code.
  *
  * evaluateCompliance(rules, input) is the one entry point. It's a pure
- * function — no Supabase calls, no side effects — so the exact same code
+ * function, no Supabase calls, no side effects, so the exact same code
  * runs both in the anonymous, pre-signup assessment (fed from in-memory
  * assessment answers) and again after signup when saving results (fed
  * from the persisted business_profiles row). Same engine, same rules,
@@ -36,7 +36,7 @@ export const STATUS_LABELS: Record<ObligationStatus, string> = {
 };
 
 // A status of "needs_review" or "not_enough_info" always implies the
-// result should be flagged for review — that's a structural fact about
+// result should be flagged for review, that's a structural fact about
 // what those words mean, not a regulatory judgement, so it's safe to
 // encode here rather than in rule content.
 function statusImpliesReview(status: ObligationStatus): boolean {
@@ -47,18 +47,35 @@ function statusImpliesReview(status: ObligationStatus): boolean {
 //
 // A single at-a-glance percentage for the dashboard. An area only counts as
 // "handled" when either (a) it doesn't apply to this business at all
-// (not_indicated), or (b) it's applicable AND the business's own reported
+// (not_indicated), or (b) it applies AND the business's own reported
 // filing behaviour confirms they're keeping up with it. Everything else
-// (needs_review, may_apply, not_enough_info, or applicable-but-unconfirmed)
-// counts as needing attention. Company Income Tax has no standalone "are you
-// actually filing" signal in the current profile data, so an applicable CIT
-// result always counts as needing attention rather than being guessed at.
+// counts as needing attention.
+//
+// Two special cases:
+// - An unregistered business is not "exempt" from CAC: registering is the
+//   obligation. So CAC counts as needing action until they register.
+// - WHT is capped at needs_review by the rule itself (the rate is still
+//   unverified), but someone already deducting and remitting it regularly
+//   is keeping up, so they count as compliant.
+// Company Income Tax has no "are you filing" answer in the profile yet, so
+// an applicable CIT result always counts as needing attention rather than
+// being guessed at.
 export type FilingStatusSnapshot = {
   vat: string | null;
   paye: string | null;
   wht: string | null;
   cacLastReturn: string | null;
+  isRegistered: boolean | null;
+  // From the filing tracker: true = every period due so far is marked as
+  // filed, false = something is overdue. Only present for areas with at
+  // least one filing recorded; when present it overrides the self-reported
+  // answer above, because it reflects what was actually filed.
+  tracked?: Partial<Record<string, boolean>>;
 };
+
+function isUnregisteredCac(area: { code: string }, filingStatus: FilingStatusSnapshot): boolean {
+  return area.code === "CAC" && filingStatus.isRegistered === false;
+}
 
 // Exported separately from computeComplianceScore so the dashboard can also
 // ask "does this specific area need action?" per obligation card, without
@@ -68,7 +85,17 @@ export function isAreaHandled(
   filingStatus: FilingStatusSnapshot
 ): boolean {
   if (!area.status) return false;
+  if (isUnregisteredCac(area, filingStatus)) return false;
   if (area.status === "not_indicated") return true;
+
+  const tracked = filingStatus.tracked?.[area.code];
+  if (tracked !== undefined && (area.status === "likely_applicable" || area.status === "needs_review")) {
+    return tracked;
+  }
+
+  if (area.code === "WHT") {
+    return (area.status === "likely_applicable" || area.status === "needs_review") && filingStatus.wht === "regularly";
+  }
   if (area.status !== "likely_applicable") return false;
 
   switch (area.code) {
@@ -76,8 +103,6 @@ export function isAreaHandled(
       return filingStatus.vat === "regularly";
     case "PAYE":
       return filingStatus.paye === "regularly";
-    case "WHT":
-      return filingStatus.wht === "regularly";
     case "CAC":
       return filingStatus.cacLastReturn === "this_year";
     default:
@@ -89,13 +114,13 @@ export function computeComplianceScore(
   areas: { code: string; status: ObligationStatus | null }[],
   filingStatus: FilingStatusSnapshot
 ): { percent: number; handledCount: number; totalCount: number } {
-  // "not_indicated" (confidently doesn't apply) and null (no result yet)
-  // are excluded from the denominator entirely, rather than counted as
-  // free points — a business with nothing applicable yet has nothing to
-  // be "compliant" about, so it shouldn't inflate the score. Only areas
-  // that are actually relevant (likely_applicable, needs_review,
-  // may_apply, not_enough_info) count toward it.
-  const relevant = areas.filter((area) => area.status !== null && area.status !== "not_indicated");
+  // Areas that confidently don't apply (not_indicated) and areas with no
+  // result yet are left out of the score entirely rather than counted as
+  // free points. An unregistered business's CAC area is the exception: it
+  // counts, because registering is what they need to do.
+  const relevant = areas.filter(
+    (area) => area.status !== null && (area.status !== "not_indicated" || isUnregisteredCac(area, filingStatus))
+  );
   const totalCount = relevant.length;
   const handledCount = relevant.filter((area) => isAreaHandled(area, filingStatus)).length;
   const percent = totalCount === 0 ? 100 : Math.round((handledCount / totalCount) * 100);
@@ -103,10 +128,54 @@ export function computeComplianceScore(
   return { percent, handledCount, totalCount };
 }
 
+/** Plain-language headline for a score, e.g. "Mostly compliant". */
+export function complianceScoreLabel(score: { percent: number; totalCount: number }): string {
+  if (score.totalCount === 0) return "Nothing flagged yet";
+  if (score.percent === 100) return "Fully compliant";
+  if (score.percent >= 70) return "Mostly compliant";
+  if (score.percent >= 40) return "Partly compliant";
+  return "Needs attention";
+}
+
+/** Per-area verdict shown on obligation cards: are they keeping up, not just "does it apply". */
+export type AreaVerdict = "compliant" | "attention" | "unregistered" | "not_applicable" | "unavailable";
+
+export const VERDICT_LABELS: Record<AreaVerdict, string> = {
+  compliant: "Compliant",
+  attention: "Action needed",
+  unregistered: "Not registered yet",
+  not_applicable: "Doesn't apply to you",
+  unavailable: "Not yet available",
+};
+
+/**
+ * The badge shown on a card. A fulfilled obligation reads "Compliant"; an
+ * outstanding one keeps the engine's own wording ("Likely applicable",
+ * "Needs review", ...) so it's clear it still applies and is not done.
+ */
+export function verdictLabel(verdict: AreaVerdict, status: ObligationStatus | null): string {
+  if (verdict === "attention") {
+    if (status === "needs_review" || status === "may_apply") return "Needs review";
+    if (status === "not_enough_info") return "More info needed";
+    return "Action needed";
+  }
+  return VERDICT_LABELS[verdict];
+}
+
+export function areaVerdict(
+  area: { code: string; status: ObligationStatus | null },
+  filingStatus: FilingStatusSnapshot
+): AreaVerdict {
+  if (!area.status) return "unavailable";
+  if (isUnregisteredCac(area, filingStatus)) return "unregistered";
+  if (area.status === "not_indicated") return "not_applicable";
+  return isAreaHandled(area, filingStatus) ? "compliant" : "attention";
+}
+
 // ---- The input every rule is evaluated against -----------------------------
 // Field names deliberately match business_profiles/businesses column names
 // 1:1, so anyone writing a rule's `conditions` JSON is reading the same
-// field names as the database schema — no hidden translation layer.
+// field names as the database schema, no hidden translation layer.
 
 export type EvaluationInput = {
   business_type: string | null;
@@ -153,7 +222,7 @@ export function assessmentAnswersToEvaluationInput(answers: AssessmentAnswers): 
     business_type: answers.businessType || null,
     is_registered: yesNoToBool(answers.registered),
     has_employees: yesNoToBool(answers.hasEmployees),
-    // The assessment collects a range ("6-20"), not an exact count — never
+    // The assessment collects a range ("6-20"), not an exact count, never
     // invented here. number_of_employees only ever comes from onboarding,
     // where the user types a precise number.
     number_of_employees: null,
@@ -202,7 +271,7 @@ export type ConditionGroup = RuleCondition | { all: ConditionGroup[] } | { any: 
 export type RuleBranch = {
   when: ConditionGroup;
   status: ObligationStatus;
-  // Optional — overrides the rule_version's own `explanation` for this
+  // Optional, overrides the rule_version's own `explanation` for this
   // specific branch, since "why" genuinely differs between e.g. "you're
   // already registered" and "you said you don't sell taxable goods".
   // Falls back to the rule-level explanation when omitted.
@@ -216,10 +285,10 @@ export type RuleConditions = {
 
 /**
  * Evaluates one condition against the input. Returns:
- *   true/false — the condition is known and evaluates that way
- *   null       — the relevant field hasn't been answered, so this
+ *   true/false, the condition is known and evaluates that way
+ *   null      , the relevant field hasn't been answered, so this
  *                condition cannot be evaluated at all
- * A missing answer is never silently treated as false — that would be
+ * A missing answer is never silently treated as false, that would be
  * guessing.
  */
 function evaluateCondition(cond: RuleCondition, input: EvaluationInput): boolean | null {
@@ -312,7 +381,7 @@ function evaluateOneRule(
 
   if (!conditions || conditions.branches.length === 0) {
     // A rule with no structured conditions yet can never produce a
-    // confident result — this is a content gap, not a business fact.
+    // confident result, this is a content gap, not a business fact.
     return { status: "not_enough_info", requiresReview: true, reason: null };
   }
 
@@ -334,7 +403,7 @@ function evaluateOneRule(
  * Adapts the raw joined rows from getApprovedRules() (see
  * lib/supabase/queries.ts) into the engine's own EngineRule shape. Kept
  * here rather than in queries.ts so the data-fetching layer doesn't need
- * to know about RuleConditions — it just passes `conditions` through as
+ * to know about RuleConditions, it just passes `conditions` through as
  * unknown, and this is the one place that trusts its shape.
  */
 export function toEngineRules(

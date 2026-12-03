@@ -11,6 +11,7 @@ import {
   toEngineRules,
 } from "@/lib/complianceEngine";
 import { getApprovedRules } from "@/lib/supabase/queries";
+import { isValidCacNumber, normalizeCacNumber } from "@/lib/cac";
 
 // localStorage doesn't exist during SSR, so reading it during the initial
 // render (e.g. a lazy useState initializer) produces a different result
@@ -34,7 +35,7 @@ export default function OnboardingForm() {
 
   // The expanded assessment now collects everything compliance-relevant
   // (registration status, turnover, filing status for VAT/PAYE/WHT,
-  // CAC return history, business type, industry, state...) — the only
+  // CAC return history, business type, industry, state...), the only
   // thing it doesn't ask is the business's actual NAME, since that isn't
   // a compliance fact. Exact employee count is offered here too, as a
   // refinement over the assessment's range band.
@@ -61,19 +62,28 @@ export default function OnboardingForm() {
       // If this user already has a business (e.g. they're retrying after
       // a previous partial failure), reuse it instead of creating a
       // second one.
-      const { data: existingBusiness, error: existingBusinessError } =
-        await supabase.from("businesses").select("id").limit(1).maybeSingle();
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) throw new Error("Please log in again.");
+      const { data: existingMembership, error: existingBusinessError } = await supabase
+        .from("business_members")
+        .select("business_id")
+        .eq("user_id", authData.user.id)
+        .limit(1)
+        .maybeSingle();
 
       if (existingBusinessError) throw existingBusinessError;
 
-      let businessId = existingBusiness?.id as string | undefined;
+      let businessId = existingMembership?.business_id as string | undefined;
 
       if (!businessId) {
         const { data: newBusiness, error: createError } = await supabase.rpc(
           "create_business_with_owner",
           {
             p_legal_name: legalName,
-            p_rc_bn_number: savedAssessment?.cacRegNumber || null,
+            p_rc_bn_number:
+              savedAssessment?.cacRegNumber && isValidCacNumber(savedAssessment.cacRegNumber)
+                ? normalizeCacNumber(savedAssessment.cacRegNumber)
+                : null,
             p_business_type: savedAssessment?.businessType || null,
             p_industry: savedAssessment?.industry || null,
             p_state_of_operation: savedAssessment?.state || null,
@@ -86,7 +96,7 @@ export default function OnboardingForm() {
 
       // description/operates_in_multiple_states/date_registered aren't
       // part of create_business_with_owner's signature (that function is
-      // deliberately narrow) — set them with a follow-up update, which
+      // deliberately narrow), set them with a follow-up update, which
       // businesses_update_members already allows for a business this user
       // belongs to.
       const yearRegistered = savedAssessment?.yearRegistered;
@@ -95,7 +105,7 @@ export default function OnboardingForm() {
         .update({
           description: savedAssessment?.businessDescription || null,
           operates_in_multiple_states: assessmentInput?.operates_in_multiple_states ?? null,
-          // Only the year is collected, not a full date — approximated to
+          // Only the year is collected, not a full date, approximated to
           // 1 January of that year, which is enough for "how long has
           // this business existed" purposes.
           date_registered: yearRegistered ? `${yearRegistered}-01-01` : null,
@@ -104,7 +114,7 @@ export default function OnboardingForm() {
 
       const parsedEmployees = numberOfEmployees ? Number(numberOfEmployees) : null;
       // A number typed here is a more direct signal than the assessment's
-      // yes/no — prefer it when present.
+      // yes/no, prefer it when present.
       const hasEmployeesValue =
         parsedEmployees !== null ? parsedEmployees > 0 : assessmentInput?.has_employees ?? null;
 
@@ -130,7 +140,7 @@ export default function OnboardingForm() {
       if (profileError) throw profileError;
 
       // Save the actual compliance result now that we have a real,
-      // authenticated business — re-running the same pure engine used in
+      // authenticated business, re-running the same pure engine used in
       // the anonymous assessment, against the now-persisted profile.
       const rules = toEngineRules(await getApprovedRules(supabase));
       if (rules.length > 0) {

@@ -19,9 +19,9 @@ export default async function OnboardingPage() {
     redirect("/login?next=/onboarding");
   }
 
-  // Already onboarded — don't let them accidentally create a second
+  // Already onboarded, don't let them accidentally create a second
   // business by resubmitting this form.
-  const existingBusiness = await getUserBusiness(supabase);
+  const existingBusiness = await getUserBusiness(supabase, user.id);
   if (existingBusiness) {
     redirect("/dashboard");
   }

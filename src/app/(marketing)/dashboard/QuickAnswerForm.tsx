@@ -173,7 +173,7 @@ export default function QuickAnswerForm({
   const { save, saving, error, saved } = useFieldSave(businessId);
 
   function savedNote() {
-    return saved && !saving ? <p className="quick-edit-saved">Saved — updating your result.</p> : null;
+    return saved && !saving ? <p className="quick-edit-saved">Saved. Updating your result.</p> : null;
   }
 
   function errorNote() {

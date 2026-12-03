@@ -1,9 +1,9 @@
 // Shared, non-sensitive reference data used by both the onboarding form
-// and the public assessment — kept in one place so they never drift apart.
+// and the public assessment, kept in one place so they never drift apart.
 
 // "incorporated_trustee" is the correct CAMA 2020 term for the entity type
 // most NGOs/associations actually register under (see the CAC rule's own
-// seed migration, which cites CAMA s.848 for incorporated trustees) — this
+// seed migration, which cites CAMA s.848 for incorporated trustees), this
 // used to be stored as a plain "ngo" value; a migration renames existing
 // rows to match.
 export const BUSINESS_TYPES = [
@@ -79,7 +79,7 @@ export function registrationYearOptions(): string[] {
 }
 
 // "regularly"/"sometimes" both indicate real filing activity (vs. "no"/
-// "unsure") — kept as the raw answer rather than collapsed to a boolean,
+// "unsure"), kept as the raw answer rather than collapsed to a boolean,
 // so rule conditions can branch on the nuance directly.
 export const FILING_STATUS_OPTIONS = [
   { value: "regularly", label: "Yes, regularly" },

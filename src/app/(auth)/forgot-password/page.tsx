@@ -18,7 +18,7 @@ export default function ForgotPasswordPage() {
           <h1>
             Forgot your <span className="accent">password?</span>
           </h1>
-          <p>No problem — we&apos;ll send you a link to choose a new one.</p>
+          <p>No problem, we&apos;ll send you a link to choose a new one.</p>
         </div>
       </div>
 

@@ -15,10 +15,10 @@ if (!supabaseUrl || !supabasePublishableKey) {
  *
  * Uses createBrowserClient (from @supabase/ssr) instead of the plain
  * supabase-js createClient so the session is stored in cookies rather than
- * only localStorage — that's what lets Server Components, proxy.ts, and the
+ * only localStorage, that's what lets Server Components, proxy.ts, and the
  * browser all agree on whether someone is logged in.
  *
- * This uses the publishable (anon) key only — safe to expose in the browser.
+ * This uses the publishable (anon) key only, safe to expose in the browser.
  * Never import the service_role/secret key into this file or any code that
  * ships to the client.
  */

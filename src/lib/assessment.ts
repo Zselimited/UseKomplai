@@ -9,6 +9,7 @@ import {
   CAC_LAST_RETURN_OPTIONS,
   registrationYearOptions,
 } from "@/lib/nigeria";
+import { isValidCacNumber, CAC_NUMBER_ERROR } from "@/lib/cac";
 
 export type YesNo = "yes" | "no" | "";
 
@@ -71,6 +72,8 @@ export type QuestionDef =
       question: string;
       placeholder?: string;
       skip?: (answers: AssessmentAnswers) => boolean;
+      // Returns an error message when the typed answer is not acceptable.
+      validate?: (value: string) => string | null;
     };
 
 const YES_NO_OPTIONS = [
@@ -79,7 +82,7 @@ const YES_NO_OPTIONS = [
 ];
 
 // Matches the Business Compliance Profile brief's 16-question set (minus
-// TIN, which no rule condition ever used — see complianceEngine.ts) in
+// TIN, which no rule condition ever used, see complianceEngine.ts) in
 // the brief's own order. Filing-status questions deliberately keep their
 // nuanced answer ("regularly"/"sometimes"/"no"/"unsure") rather than
 // collapsing to yes/no, so the rule engine can treat "sometimes" and "no"
@@ -89,20 +92,27 @@ export const QUESTIONS: QuestionDef[] = [
     id: "registered",
     type: "cards",
     question: "Is your business registered with CAC?",
-    options: YES_NO_OPTIONS,
+    options: [
+      { value: "yes", label: "Yes" },
+      { value: "no", label: "No, not yet" },
+    ],
   },
   {
     id: "businessType",
     type: "cards",
     question: "What is your legal structure?",
     options: BUSINESS_TYPES,
+    // An unregistered business has no legal structure yet, so it skips
+    // straight past this along with the other registration questions.
+    skip: (answers) => answers.registered !== "yes",
   },
   {
     id: "cacRegNumber",
     type: "text",
     question: "What is your CAC registration number?",
-    placeholder: "RC / BN number",
+    placeholder: "e.g. RC1234567 or BN3456789",
     skip: (answers) => answers.registered !== "yes",
+    validate: (value) => (isValidCacNumber(value) ? null : CAC_NUMBER_ERROR),
   },
   {
     id: "yearRegistered",
@@ -189,7 +199,7 @@ export const QUESTIONS: QuestionDef[] = [
 ];
 
 // ---- localStorage bridge between the anonymous assessment and onboarding ----
-// No database table is used for this — answers live only in the visitor's
+// No database table is used for this, answers live only in the visitor's
 // browser until they create an account, at which point onboarding reads
 // and clears this to prefill the real business_profiles row.
 
@@ -199,7 +209,7 @@ export function saveAssessmentAnswers(answers: AssessmentAnswers) {
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(answers));
   } catch {
-    // Ignore — private browsing / storage disabled. Non-critical.
+    // Ignore, private browsing / storage disabled. Non-critical.
   }
 }
 

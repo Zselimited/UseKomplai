@@ -1,33 +1,33 @@
 /**
- * Nigeria PAYE + VAT calculator — pure functions, no UI or Supabase coupling.
+ * Nigeria PAYE + VAT calculator, pure functions, no UI or Supabase coupling.
  *
  * WHT is deliberately not included here. The existing WHT compliance rule
  * (see supabase/migrations/20260917210121_seed_paye_wht_cit_cac_rules_v1.sql)
  * already found that the Nigeria Tax Administration Act, 2025, s.51(1)
  * defers the actual withholding rate to separate regulations that were not
- * located — the same gap applies here, so a WHT calculator would have to
+ * located, the same gap applies here, so a WHT calculator would have to
  * guess a rate. Skipped until those regulations are actually sourced.
  *
- * SOURCES (cross-checked across three independent professional summaries —
+ * SOURCES (cross-checked across three independent professional summaries -
  * Adeola Oyinlade & Co, owoode.com's rate table, and a second independent
- * search synthesis — all of which state these figures identically):
+ * search synthesis, all of which state these figures identically):
  *
- *   PAYE bands — Nigeria Tax Act, 2025, Fourth Schedule, effective
+ *   PAYE bands, Nigeria Tax Act, 2025, Fourth Schedule, effective
  *   1 January 2026. Six bands, first ₦800,000 of chargeable income
  *   tax-free, rising to 25% above ₦50,000,000.
  *
- *   Reliefs — NTA 2025 s.30(2)(a): pension, NHF and NHIS contributions are
+ *   Reliefs, NTA 2025 s.30(2)(a): pension, NHF and NHIS contributions are
  *   deducted from gross income before the bands are applied. Rent relief
  *   is 20% of annual rent paid, capped at ₦500,000. (Housing loan interest
  *   and life insurance premiums are also listed as allowable deductions
- *   under the same section but aren't collected here — out of scope for
+ *   under the same section but aren't collected here, out of scope for
  *   this first version.)
  *
- *   VAT rate — 7.5%, unchanged by the 2025 reform (multiple sources
+ *   VAT rate, 7.5%, unchanged by the 2025 reform (multiple sources
  *   agree the standard rate itself didn't move; what changed is input-VAT
  *   recoverability and the zero-rated/exempt category lists).
  *
- * Not yet verified against the Act's own PDF text directly — the official
+ * Not yet verified against the Act's own PDF text directly, the official
  * NRS-hosted copy is 62MB and repeated download attempts were cut short by
  * the server before completing. Revisit with the primary text if a
  * reliable copy becomes available; until then this rests on independent

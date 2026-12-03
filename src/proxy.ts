@@ -1,17 +1,17 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Note: Next.js 16 renamed the middleware.ts convention to proxy.ts — the
+// Note: Next.js 16 renamed the middleware.ts convention to proxy.ts, the
 // exported function is named `proxy`, not `middleware`. Everything else
 // (matcher, NextRequest/NextResponse) works the same way it always did.
 //
 // This is an "optimistic" first line of defense: it stops an obviously
 // unauthenticated visitor before a protected page even renders. Every
 // protected page ALSO checks auth itself (see the Data Access Layer /
-// per-page checks in dashboard, onboarding, and start) — proxy is never
+// per-page checks in dashboard, onboarding, and start), proxy is never
 // the only guard, per Next.js's own guidance.
 
-const PROTECTED_PATHS = ["/dashboard", "/onboarding", "/start"];
+const PROTECTED_PATHS = ["/dashboard", "/onboarding", "/start", "/admin"];
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,11 +37,12 @@ export async function proxy(request: NextRequest) {
     }
   );
 
-  // getUser() (not getSession()) — it validates the token against Supabase
-  // Auth rather than trusting whatever is sitting in the cookie.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // getClaims() (not getSession()) verifies the token's signature rather
+  // than trusting whatever is sitting in the cookie, and refreshes an
+  // expiring session. Unlike getUser() it can verify locally, so it
+  // doesn't add a full round trip to Supabase on every request.
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const user = claimsData?.claims ?? null;
 
   const isProtected = PROTECTED_PATHS.some(
     (path) => request.nextUrl.pathname === path || request.nextUrl.pathname.startsWith(`${path}/`)

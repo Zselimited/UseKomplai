@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildIcsEvent } from "@/lib/ics";
 
 // Generates a single-event .ics file for a compliance deadline so it can be
-// added to Google/Outlook/Apple calendar with one click — no OAuth, no
+// added to Google/Outlook/Apple calendar with one click, no OAuth, no
 // calendar API integration, just a file download with the right headers.
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl;

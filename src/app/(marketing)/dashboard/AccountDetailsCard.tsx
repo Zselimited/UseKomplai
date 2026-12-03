@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import type { UserProfile } from "@/lib/supabase/queries";
+import { isValidNigerianPhone, PHONE_ERROR } from "@/lib/cac";
 
 export default function AccountDetailsCard({
   profile,
@@ -22,7 +23,6 @@ export default function AccountDetailsCard({
   const [error, setError] = useState<string | null>(null);
 
   const displayName = profile?.full_name?.trim() ?? "";
-  const firstName = displayName.split(" ")[0] || null;
   const avatarLetter = (displayName[0] ?? fallbackEmail[0] ?? "?").toUpperCase();
 
   function cancelEdit() {
@@ -35,6 +35,10 @@ export default function AccountDetailsCard({
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!profile) return;
+    if (phone.trim() && !isValidNigerianPhone(phone)) {
+      setError(PHONE_ERROR);
+      return;
+    }
     setSaving(true);
     setError(null);
 
@@ -68,10 +72,12 @@ export default function AccountDetailsCard({
         <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
           <span className="avatar-circle">{avatarLetter}</span>
           <div>
-            <h1 style={{ fontSize: "1.3rem" }}>
-              {firstName ? `Welcome back, ${firstName}!` : "Welcome back!"}
-            </h1>
-            <p className="muted" style={{ fontSize: "0.85rem" }}>{businessName}</p>
+            <h1 style={{ fontSize: "1.3rem" }}>{displayName || "Your account"}</h1>
+            <p className="muted" style={{ fontSize: "0.85rem" }}>
+              {profile?.email ?? fallbackEmail}
+              {profile?.phone ? ` · ${profile.phone}` : ""}
+              {businessName ? ` · ${businessName}` : ""}
+            </p>
           </div>
         </div>
         {!editing && (

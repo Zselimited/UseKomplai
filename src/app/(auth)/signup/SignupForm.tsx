@@ -25,7 +25,7 @@ export default function SignupForm({ next }: { next: string }) {
       email,
       password,
       // Read by the handle_new_user() DB trigger, which copies it into
-      // profiles.full_name — no separate profile-creation call needed.
+      // profiles.full_name, no separate profile-creation call needed.
       options: { data: { full_name: fullName.trim() } },
     });
 
@@ -37,7 +37,7 @@ export default function SignupForm({ next }: { next: string }) {
     }
 
     if (data.session) {
-      // Email confirmation is off for this project — the user is already
+      // Email confirmation is off for this project, the user is already
       // signed in.
       router.push(next);
       router.refresh();

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { IconMenu, IconX } from "./icons";
 
@@ -12,6 +13,7 @@ const NAV_LINKS = [
 ];
 
 export default function Header() {
+  const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   // null = not checked yet, so we briefly render nothing rather than
@@ -32,7 +34,7 @@ export default function Header() {
 
     // The header is part of the root layout and persists across client-side
     // navigations, so a one-time check on mount would go stale the moment
-    // someone logs in or out without a full page reload — subscribe instead.
+    // someone logs in or out without a full page reload, subscribe instead.
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -42,6 +44,9 @@ export default function Header() {
   }, []);
 
   const closeMenu = () => setMenuOpen(false);
+
+  // The signed-in app (dashboard) has its own sidebar and top bar.
+  if (pathname?.startsWith("/dashboard") || pathname?.startsWith("/admin")) return null;
   const accountHref = isLoggedIn ? "/dashboard" : "/login";
   const accountLabel = isLoggedIn ? "Dashboard" : "Log in";
 

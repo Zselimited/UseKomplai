@@ -17,7 +17,7 @@ if (!supabaseUrl || !supabasePublishableKey) {
  * (it reads the current request's cookies via next/headers), so this is a
  * function, not a shared singleton like the browser client.
  *
- * Still uses only the publishable (anon) key — RLS is what protects data,
+ * Still uses only the publishable (anon) key, RLS is what protects data,
  * not this client. Never import the service_role/secret key here.
  */
 export async function createSupabaseServerClient() {

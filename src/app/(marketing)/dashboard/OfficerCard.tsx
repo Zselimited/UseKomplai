@@ -1,19 +1,18 @@
-import { IconMessageQuestion, IconArrowRight } from "@/components/icons";
-import { buildOfficerWhatsAppLink } from "@/lib/whatsapp";
+import { IconWhatsApp, IconArrowRight } from "@/components/icons";
+import { buildOfficerSupportLink, type OfficerContact } from "@/lib/whatsapp";
 
-export default function OfficerCard() {
-  const whatsAppLink = buildOfficerWhatsAppLink("Hi, I'd like to get a Rulla officer to help with my compliance.");
+export default function OfficerCard({ contact }: { contact: OfficerContact }) {
+  const whatsAppLink = buildOfficerSupportLink(contact, "General compliance support");
 
   return (
     <a href={whatsAppLink} target="_blank" rel="noopener noreferrer" className="officer-card">
       <div className="officer-card-top">
-        <span className="icon-tile" style={{ marginBottom: 0 }}>
-          <IconMessageQuestion />
+        <span className="officer-card-wa" aria-label="WhatsApp">
+          <IconWhatsApp />
         </span>
-        <span className="officer-card-whatsapp-badge">WhatsApp</span>
       </div>
 
-      <h3>Get your Rulla officer</h3>
+      <h3>Speak to a Rulla Officer</h3>
       <p>
         A trained account officer who files what&apos;s due and helps
         explain your numbers.

@@ -14,14 +14,22 @@ import { assessmentAnswersToEvaluationInput } from "@/lib/complianceEngine";
 import { supabase } from "@/lib/supabase/client";
 import { getUserBusiness } from "@/lib/supabase/queries";
 import { IconArrowRight, IconCheckCircle } from "@/components/icons";
+import { normalizeCacNumber } from "@/lib/cac";
+
+function validationError(question: QuestionDef, answers: AssessmentAnswers): string | null {
+  if (question.type !== "text" || !question.validate) return null;
+  const value = answers[question.id];
+  if (typeof value !== "string" || value.trim() === "") return null;
+  return question.validate(value);
+}
 
 function isAnswered(question: QuestionDef, answers: AssessmentAnswers) {
   const value = answers[question.id];
-  return typeof value === "string" && value.trim() !== "";
+  return typeof value === "string" && value.trim() !== "" && validationError(question, answers) === null;
 }
 
 // How long the selected-option highlight is visible before the quiz moves
-// on by itself — long enough to register as feedback, short enough not to
+// on by itself, long enough to register as feedback, short enough not to
 // feel laggy.
 const AUTO_ADVANCE_DELAY_MS = 320;
 
@@ -33,7 +41,7 @@ export default function AssessmentFlow() {
   // Blocks double-clicks/duplicate timers while an auto-advance is pending.
   const [transitioning, setTransitioning] = useState(false);
   // null = not checked yet. A signed-in visitor retaking the assessment
-  // already has an account — the "create an account to see your result"
+  // already has an account, the "create an account to see your result"
   // gate below only makes sense for an anonymous visitor.
   const [isLoggedIn, setIsLoggedIn] = useState<boolean | null>(null);
 
@@ -57,6 +65,17 @@ export default function AssessmentFlow() {
     if (id === "hasEmployees" && value === "no") {
       next.employeeRange = "";
     }
+    // Same for registration: an unregistered business has no legal
+    // structure, CAC number or annual return history yet.
+    if (id === "registered" && value === "no") {
+      next.businessType = "";
+      next.cacRegNumber = "";
+      next.yearRegistered = "";
+      next.cacLastReturn = "";
+    }
+    if (id === "cacRegNumber") {
+      next.cacRegNumber = value.toUpperCase();
+    }
     return next;
   }
 
@@ -73,7 +92,7 @@ export default function AssessmentFlow() {
     saveAssessmentAnswers(next);
 
     if (!isLoggedIn) {
-      // Anonymous visitor — no business to save against yet. Results stay
+      // Anonymous visitor, no business to save against yet. Results stay
       // gated behind signup/login, same as before.
       setPhase("results");
       return;
@@ -83,12 +102,13 @@ export default function AssessmentFlow() {
     // create, so update their existing business profile directly instead
     // of showing the "create an account" gate. The dashboard re-runs the
     // compliance engine against whatever is saved here on every load, so
-    // writing the profile is enough — no need to duplicate that logic.
+    // writing the profile is enough, no need to duplicate that logic.
     setPhase("saving");
-    const business = await getUserBusiness(supabase);
+    const { data: authData } = await supabase.auth.getUser();
+    const business = authData.user ? await getUserBusiness(supabase, authData.user.id) : null;
 
     if (!business) {
-      // Signed in but never finished onboarding — that flow already
+      // Signed in but never finished onboarding, that flow already
       // prefills from the saved assessment answers.
       router.push("/onboarding");
       return;
@@ -100,7 +120,7 @@ export default function AssessmentFlow() {
       .from("businesses")
       .update({
         business_type: next.businessType || null,
-        rc_bn_number: next.cacRegNumber || null,
+        rc_bn_number: next.cacRegNumber ? normalizeCacNumber(next.cacRegNumber) : null,
         industry: next.industry || null,
         state_of_operation: next.state || null,
         description: next.businessDescription || null,
@@ -129,7 +149,7 @@ export default function AssessmentFlow() {
 
   // Cards/select answers are unambiguous the moment they're picked, so the
   // quiz advances on its own instead of waiting for a separate "Continue"
-  // click — computing `next` directly (rather than reading the `answers`
+  // click, computing `next` directly (rather than reading the `answers`
   // state var) means the save on the final question always has the answer
   // that was just picked, even though this runs after a delay.
   function selectAndAdvance(id: keyof AssessmentAnswers, value: string) {
@@ -217,7 +237,13 @@ export default function AssessmentFlow() {
               placeholder={currentQuestion.placeholder}
               value={answers[currentQuestion.id]}
               onChange={(e) => updateAnswer(currentQuestion.id, e.target.value)}
+              aria-invalid={validationError(currentQuestion, answers) !== null}
             />
+            {validationError(currentQuestion, answers) && (
+              <p className="error-text" style={{ marginTop: "0.5rem" }}>
+                {validationError(currentQuestion, answers)}
+              </p>
+            )}
           </div>
         )}
       </div>
