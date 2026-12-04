@@ -223,7 +223,7 @@ export default function HomePage() {
         <div className="container">
           <Reveal>
             <div className="cta-island">
-              <span className="eyebrow" style={{ background: "rgba(255,255,255,0.14)", color: "#e9d5ff" }}>
+              <span className="eyebrow" style={{ background: "rgba(255,255,255,0.14)", color: "#f4a340" }}>
                 Get started
               </span>
               <h2 className="display-heading">
