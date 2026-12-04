@@ -94,13 +94,13 @@ export default async function AdminPage() {
           <strong>{realBusinesses.length}</strong>
           <span>Businesses registered</span>
           <small>{newBusinessesThisWeek} new this week</small>
-          <span className="admin-card-go">See businesses →</span>
+          <span className="admin-card-go">See businesses</span>
         </Link>
         <Link href="/admin/users" prefetch={false} className="admin-card">
           <strong>{realUsers.length}</strong>
           <span>People signed up</span>
           <small>{realUsers.length - usage.withBusiness} haven&apos;t added a business</small>
-          <span className="admin-card-go">See people →</span>
+          <span className="admin-card-go">See people</span>
         </Link>
         <Link href="/admin/analytics" prefetch={false} className="admin-card">
           <strong>
@@ -109,7 +109,7 @@ export default async function AdminPage() {
           </strong>
           <span>Online now</span>
           <small>{usage.daily} used Rulla today</small>
-          <span className="admin-card-go">See analytics →</span>
+          <span className="admin-card-go">See analytics</span>
         </Link>
         <a href="#todo" className={`admin-card ${todoCount > 0 ? "is-warn" : ""}`}>
           <strong>{todoCount}</strong>
@@ -117,7 +117,7 @@ export default async function AdminPage() {
           <small>
             {cacItems.length} CAC · {reviewItems.length} receipts
           </small>
-          <span className="admin-card-go">Go to list ↓</span>
+          <span className="admin-card-go">Go to list</span>
         </a>
       </section>
 
@@ -145,7 +145,7 @@ export default async function AdminPage() {
         <div className="admin-section-head">
           <h2 className="dash-card-title">Newest businesses</h2>
           <Link href="/admin/businesses" prefetch={false}>
-            See all {realBusinesses.length} →
+            See all {realBusinesses.length}
           </Link>
         </div>
         {newest.length === 0 ? (
