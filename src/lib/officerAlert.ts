@@ -60,6 +60,26 @@ function alertHtml(d: CacAlertDetails): string {
   </div>`;
 }
 
+function alertText(d: CacAlertDetails): string {
+  return [
+    "New CAC number to confirm on Rulla",
+    "",
+    `Business: ${d.businessName}`,
+    `CAC number: ${d.cacNumber}`,
+    `Legal structure: ${d.businessType}`,
+    d.state ? `State: ${d.state}` : null,
+    d.industry ? `Industry: ${d.industry}` : null,
+    `Owner: ${d.ownerName || "Not given"}`,
+    d.ownerPhone ? `Phone: ${d.ownerPhone}` : null,
+    d.ownerEmail ? `Email: ${d.ownerEmail}` : null,
+    "",
+    "1. Search the number on the CAC public search: https://search.cac.gov.ng/home",
+    `2. Approve it, record an issue, or reject it: ${d.adminUrl}`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join("\n");
+}
+
 /** Emails the officers. True if the email was accepted for delivery. */
 export async function sendCacOfficerAlert(details: CacAlertDetails): Promise<boolean> {
   const resendKey = process.env.RESEND_API_KEY;
@@ -78,6 +98,8 @@ export async function sendCacOfficerAlert(details: CacAlertDetails): Promise<boo
         to: emails,
         subject: `CAC to confirm: ${details.businessName} (${details.cacNumber})`,
         html: alertHtml(details),
+        // A plain-text copy alongside the HTML helps the email land in the inbox.
+        text: alertText(details),
       }),
       signal: AbortSignal.timeout(15000),
     });
