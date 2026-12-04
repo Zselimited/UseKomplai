@@ -36,6 +36,10 @@ export type AdminData = {
   businesses: AdminBusiness[];
   /** Users with an account but no business yet (didn't finish onboarding). */
   usersWithoutBusiness: (UserProfile & { signedUpAt: string | null; lastSignInAt: string | null })[];
+  /** Everyone who signed up, except the Rulla team. */
+  users: (UserProfile & { signedUpAt: string | null; lastSignInAt: string | null })[];
+  /** Which business each user owns, if any. */
+  businessIdByUser: Map<string, string>;
   reminders: ReminderRow[];
   errors: string[];
 };
@@ -151,11 +155,14 @@ export async function loadAdminData(supabase: SupabaseClient, businessId?: strin
   });
 
   const ownerIds = new Set(members.map((m) => m.user_id));
-  const usersWithoutBusiness = businessId ? [] : users.filter((u) => !ownerIds.has(u.id) && u.role !== "admin");
+  const customers = users.filter((u) => u.role !== "admin");
+  const usersWithoutBusiness = businessId ? [] : customers.filter((u) => !ownerIds.has(u.id));
 
   return {
     businesses,
     usersWithoutBusiness,
+    users: customers,
+    businessIdByUser: new Map(members.map((m) => [m.user_id, m.business_id])),
     reminders: (remindersRes.data ?? []) as ReminderRow[],
     errors,
   };

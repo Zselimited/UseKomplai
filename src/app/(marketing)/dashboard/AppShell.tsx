@@ -21,6 +21,7 @@ import {
   IconShield,
 } from "@/components/icons";
 import MobileTabBar from "./MobileTabBar";
+import ActivityTracker from "./ActivityTracker";
 import VaultSoon, { openVault } from "./VaultSoon";
 import { FEEDBACK_OPEN_EVENT } from "./FeedbackPrompt";
 
@@ -227,6 +228,7 @@ export default function AppShell({
 
   return (
     <div className="app-shell">
+      <ActivityTracker />
       <aside className="shell-sidebar">
         <Link href="/dashboard" prefetch={false} className="shell-logo">
           {/* eslint-disable-next-line @next/next/no-img-element */}

@@ -18,6 +18,8 @@ export type CacCheckItem = {
   registeredName: string | null;
   registerStatus: string | null;
   note: string | null;
+  /** Looks like a test account (e.g. "QA Test Business"). */
+  isTest?: boolean;
 };
 
 /** Common problems an officer finds on the CAC search, one tap each. */
@@ -94,6 +96,7 @@ function CacRow({ item, reviewerId }: { item: CacCheckItem; reviewerId: string }
           <Link href={`/admin/business/${item.businessId}`} prefetch={false}>
             <strong>{item.businessName}</strong>
           </Link>
+          {item.isTest && <span className="admin-tag is-test">Test account</span>}
           <span>
             {item.cacNumber} · {item.businessType}
             {item.ownerEmail ? ` · ${item.ownerEmail}` : ""}

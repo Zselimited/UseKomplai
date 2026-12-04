@@ -1,8 +1,26 @@
 import Link from "next/link";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import AdminSignOut from "./AdminSignOut";
 
-/** Admin chrome: dark top bar, nothing shared with the user dashboard. */
-export default async function AdminFrame({ children, showAlerts = true }: { children: React.ReactNode; showAlerts?: boolean }) {
+export type AdminTab = "home" | "businesses" | "users" | "analytics";
+
+const TABS: { id: AdminTab; label: string; href: string }[] = [
+  { id: "home", label: "Home", href: "/admin" },
+  { id: "businesses", label: "Businesses", href: "/admin/businesses" },
+  { id: "users", label: "Users", href: "/admin/users" },
+  { id: "analytics", label: "Analytics", href: "/admin/analytics" },
+];
+
+/** Admin chrome: dark top bar with four tabs, nothing shared with the user dashboard. */
+export default async function AdminFrame({
+  children,
+  active,
+  showAlerts = true,
+}: {
+  children: React.ReactNode;
+  active?: AdminTab;
+  showAlerts?: boolean;
+}) {
   // Live count of CAC numbers waiting for an officer, shown on every admin page.
   let cacWaiting = 0;
   if (showAlerts) {
@@ -24,21 +42,31 @@ export default async function AdminFrame({ children, showAlerts = true }: { chil
             <img src="/logo-rulla-white.png" alt="Rulla" />
             <span className="admin-badge">Admin</span>
           </Link>
-          <nav className="admin-topbar-nav">
+          <div className="admin-topbar-right">
             {cacWaiting > 0 && (
-              <Link href="/admin#cac-queue" prefetch={false} className="admin-topbar-alert">
+              <Link href="/admin#todo" prefetch={false} className="admin-topbar-alert">
                 <span className="admin-topbar-alert-dot" aria-hidden="true" />
                 {cacWaiting} CAC to confirm
               </Link>
             )}
-            <Link href="/admin" prefetch={false} className="admin-topbar-link">
-              Overview
-            </Link>
-            <Link href="/dashboard" prefetch={false} className="admin-topbar-link is-muted">
-              My dashboard
-            </Link>
-          </nav>
+            {showAlerts && <AdminSignOut />}
+          </div>
         </div>
+        {showAlerts && (
+          <nav className="admin-tabs" aria-label="Admin sections">
+            {TABS.map((t) => (
+              <Link
+                key={t.id}
+                href={t.href}
+                prefetch={false}
+                className={`admin-tab ${active === t.id ? "is-active" : ""}`}
+                aria-current={active === t.id ? "page" : undefined}
+              >
+                {t.label}
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
       <main className="admin-main">{children}</main>
     </div>

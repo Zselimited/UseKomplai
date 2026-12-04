@@ -77,8 +77,8 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
   const cacOk = !!business.rc_bn_number && isValidCacNumber(business.rc_bn_number, business.business_type);
 
   return (
-    <AdminFrame>
-      <Link href="/admin" prefetch={false} className="admin-back">
+    <AdminFrame active="businesses">
+      <Link href="/admin/businesses" prefetch={false} className="admin-back">
         ← All businesses
       </Link>
 
