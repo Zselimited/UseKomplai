@@ -14,13 +14,14 @@ import { assessmentAnswersToEvaluationInput } from "@/lib/complianceEngine";
 import { supabase } from "@/lib/supabase/client";
 import { getUserBusiness } from "@/lib/supabase/queries";
 import { IconArrowRight, IconCheckCircle } from "@/components/icons";
-import { normalizeCacNumber } from "@/lib/cac";
+import { isValidCacNumber, normalizeCacNumber } from "@/lib/cac";
+import { cacNumberTaken, requestCacCheck } from "@/lib/cacLookup";
 
 function validationError(question: QuestionDef, answers: AssessmentAnswers): string | null {
   if (question.type !== "text" || !question.validate) return null;
   const value = answers[question.id];
   if (typeof value !== "string" || value.trim() === "") return null;
-  return question.validate(value);
+  return question.validate(value, answers);
 }
 
 function isAnswered(question: QuestionDef, answers: AssessmentAnswers) {
@@ -116,11 +117,20 @@ export default function AssessmentFlow() {
 
     const input = assessmentAnswersToEvaluationInput(next);
 
+    // Keep the number they already have if the new one is invalid or
+    // belongs to another business.
+    const cacCandidate =
+      next.cacRegNumber && isValidCacNumber(next.cacRegNumber, next.businessType)
+        ? normalizeCacNumber(next.cacRegNumber)
+        : null;
+    const cacNumber =
+      cacCandidate && !(await cacNumberTaken(supabase, cacCandidate, business.id)) ? cacCandidate : null;
+
     await supabase
       .from("businesses")
       .update({
         business_type: next.businessType || null,
-        rc_bn_number: next.cacRegNumber ? normalizeCacNumber(next.cacRegNumber) : null,
+        rc_bn_number: cacNumber,
         industry: next.industry || null,
         state_of_operation: next.state || null,
         description: next.businessDescription || null,
@@ -143,6 +153,7 @@ export default function AssessmentFlow() {
       })
       .eq("business_id", business.id);
 
+    await requestCacCheck(business.id);
     router.push("/dashboard");
     router.refresh();
   }

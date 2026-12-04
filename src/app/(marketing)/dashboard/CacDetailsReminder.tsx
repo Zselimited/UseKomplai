@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
-import { isValidCacNumber, normalizeCacNumber, CAC_NUMBER_ERROR } from "@/lib/cac";
+import { cacNumberError, isValidCacNumber, normalizeCacNumber, CAC_TAKEN_ERROR } from "@/lib/cac";
+import { cacNumberTaken, isCacTakenError, requestCacCheck } from "@/lib/cacLookup";
 import { BUSINESS_TYPES, CAC_LAST_RETURN_OPTIONS } from "@/lib/nigeria";
 import { IconAlertCircle } from "@/components/icons";
 
@@ -17,14 +18,19 @@ export default function CacDetailsReminder({
   cacNumber,
   businessType,
   cacLastReturn,
+  cacStatus,
+  cacCheckNote,
 }: {
   businessId: string;
   cacNumber: string | null;
   businessType: string | null;
   cacLastReturn: string | null;
+  cacStatus: string;
+  cacCheckNote: string | null;
 }) {
   const router = useRouter();
-  const numberOk = !!cacNumber && isValidCacNumber(cacNumber);
+  const numberRejected = cacStatus === "rejected";
+  const numberOk = !!cacNumber && isValidCacNumber(cacNumber, businessType) && !numberRejected;
   const [open, setOpen] = useState(false);
   const [number, setNumber] = useState(numberOk ? cacNumber ?? "" : "");
   const [type, setType] = useState(businessType ?? "");
@@ -34,6 +40,8 @@ export default function CacDetailsReminder({
 
   const missing: string[] = [];
   if (!cacNumber) missing.push("CAC registration number");
+  else if (numberRejected)
+    missing.push(`a CAC number we can find on the CAC register (${cacCheckNote ?? `we couldn't find ${cacNumber}`})`);
   else if (!numberOk) missing.push("a valid CAC registration number (the one saved doesn't look right)");
   if (!businessType) missing.push("legal structure");
   if (!cacLastReturn) missing.push("when you last filed your CAC annual return");
@@ -42,16 +50,23 @@ export default function CacDetailsReminder({
 
   async function handleSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!isValidCacNumber(number)) {
-      setError(CAC_NUMBER_ERROR);
-      return;
-    }
     if (!type || !lastReturn) {
       setError("Please answer every question.");
       return;
     }
+    const numberError = cacNumberError(number, type);
+    if (numberError) {
+      setError(numberError);
+      return;
+    }
     setSaving(true);
     setError(null);
+
+    if (await cacNumberTaken(supabase, normalizeCacNumber(number), businessId)) {
+      setSaving(false);
+      setError(CAC_TAKEN_ERROR);
+      return;
+    }
 
     const [businessResult, profileResult] = await Promise.all([
       supabase
@@ -61,12 +76,15 @@ export default function CacDetailsReminder({
       supabase.from("business_profiles").update({ cac_last_return_status: lastReturn }).eq("business_id", businessId),
     ]);
 
-    setSaving(false);
     const failure = businessResult.error ?? profileResult.error;
     if (failure) {
-      setError(failure.message);
+      setSaving(false);
+      setError(isCacTakenError(failure) ? CAC_TAKEN_ERROR : failure.message);
       return;
     }
+    // Checks the new number against the CAC register before showing the result.
+    await requestCacCheck(businessId);
+    setSaving(false);
     router.refresh();
   }
 
@@ -95,10 +113,10 @@ export default function CacDetailsReminder({
               placeholder="e.g. RC1234567 or BN3456789"
               value={number}
               onChange={(e) => setNumber(e.target.value.toUpperCase())}
-              aria-invalid={number.trim() !== "" && !isValidCacNumber(number)}
+              aria-invalid={number.trim() !== "" && !!cacNumberError(number, type)}
               required
             />
-            {number.trim() !== "" && !isValidCacNumber(number) && <p className="error-text">{CAC_NUMBER_ERROR}</p>}
+            {number.trim() !== "" && cacNumberError(number, type) && <p className="error-text">{cacNumberError(number, type)}</p>}
           </div>
           <div className="field">
             <label htmlFor="cacType">Legal structure</label>

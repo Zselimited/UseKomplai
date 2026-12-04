@@ -244,6 +244,8 @@ export default function ComplianceOverview({
   profileAnswers,
   contact,
   cacNumber,
+  cacStatus,
+  cacCheckNote,
   complianceScore,
   quickActions,
   businessOverview,
@@ -254,6 +256,8 @@ export default function ComplianceOverview({
   profileAnswers: ProfileAnswers;
   contact: OfficerContact;
   cacNumber: string | null;
+  cacStatus: string;
+  cacCheckNote: string | null;
   complianceScore: { percent: number; handledCount: number; totalCount: number };
   quickActions: React.ReactNode;
   businessOverview: React.ReactNode;
@@ -280,6 +284,8 @@ export default function ComplianceOverview({
           <CacDetailsReminder
             businessId={businessId}
             cacNumber={cacNumber}
+            cacStatus={cacStatus}
+            cacCheckNote={cacCheckNote}
             businessType={profileAnswers.businessType}
             cacLastReturn={profileAnswers.cacLastReturnStatus}
           />

@@ -14,7 +14,16 @@ export type Business = {
   operates_in_multiple_states: boolean | null;
   created_at: string;
   updated_at: string;
+  /** unverified | pending | verified | rejected | issue, see cac_verification migration. */
+  cac_status: CacStatus;
+  cac_registered_name: string | null;
+  cac_register_status: string | null;
+  cac_checked_at: string | null;
+  cac_check_method: string | null;
+  cac_check_note: string | null;
 };
+
+export type CacStatus = "unverified" | "pending" | "verified" | "rejected" | "issue";
 
 export type BusinessProfile = {
   id: string;
@@ -79,7 +88,7 @@ export async function getUserBusiness(supabase: SupabaseClient, userId: string):
   const { data, error } = await supabase
     .from("businesses")
     .select(
-      "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at, business_members!inner(user_id)"
+      "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at, cac_status, cac_registered_name, cac_register_status, cac_checked_at, cac_check_method, cac_check_note, business_members!inner(user_id)"
     )
     .eq("business_members.user_id", userId)
     .limit(1)

@@ -62,7 +62,9 @@ export default async function DashboardPage() {
   const business = await getUserBusiness(supabase, claims.sub);
 
   if (!business) {
-    redirect("/onboarding");
+    // An admin without a business of their own belongs on the admin dashboard.
+    const me = await getUserProfile(supabase, claims.sub);
+    redirect(me?.role === "admin" ? "/admin" : "/onboarding");
   }
 
   const [profile, userProfile, ruleRows, filingRecords, financialYearEndMonth] = await Promise.all([
@@ -209,7 +211,7 @@ export default async function DashboardPage() {
     <AppShell
       greeting={greetingFor(new Date())}
       name={firstName}
-      businessLine={business.rc_bn_number ? `${business.legal_name} · ${business.rc_bn_number}` : business.legal_name}
+      businessLine={business.legal_name}
       avatarLetter={avatarLetter}
       notifications={notifications}
       supportLink={supportLink}
@@ -221,6 +223,8 @@ export default async function DashboardPage() {
         complianceScore={complianceScore}
         contact={contact}
         cacNumber={business.rc_bn_number}
+        cacStatus={business.cac_status}
+        cacCheckNote={business.cac_check_note}
         quickActions={quickActions}
         businessOverview={businessOverview}
         upcoming={upcoming}

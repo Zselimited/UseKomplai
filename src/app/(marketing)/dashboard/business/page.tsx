@@ -45,7 +45,7 @@ export default async function BusinessProfilePage() {
   return (
     <AppShell
       greeting="Business profile"
-      businessLine={business.rc_bn_number ? `${business.legal_name} · ${business.rc_bn_number}` : business.legal_name}
+      businessLine={business.legal_name}
       avatarLetter={(displayName[0] ?? email[0] ?? "?").toUpperCase()}
       notifications={[]}
       isAdmin={userProfile?.role === "admin"}

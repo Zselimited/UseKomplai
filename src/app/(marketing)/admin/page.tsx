@@ -9,6 +9,7 @@ import { COMPLIANCE_AREAS } from "@/lib/complianceAreas";
 import { todayInLagos } from "@/lib/filingSchedule";
 import { BUSINESS_TYPE_LABELS } from "../dashboard/BusinessDetailsCard";
 import AdminReviewQueue, { type ReviewItem } from "./AdminReviewQueue";
+import AdminCacQueue, { type CacCheckItem } from "./AdminCacQueue";
 import AdminBusinessTable, { type AdminBusinessRow } from "./AdminBusinessTable";
 import AdminFrame, { AdminDenied } from "./AdminFrame";
 
@@ -57,6 +58,21 @@ export default async function AdminPage() {
     proofUrl: r.proofPath ? urlByPath.get(r.proofPath) ?? null : null,
   }));
 
+  // CAC numbers waiting for a person: no provider connected yet, or the
+  // provider found the number but the name didn't clearly match.
+  const cacItems: CacCheckItem[] = businesses
+    .filter((b) => b.business.cac_status === "pending" && b.business.rc_bn_number && b.profile?.is_registered !== false)
+    .map((b) => ({
+      businessId: b.business.id,
+      businessName: b.business.legal_name,
+      businessType: b.business.business_type ? BUSINESS_TYPE_LABELS[b.business.business_type] ?? b.business.business_type : "Type not set",
+      cacNumber: b.business.rc_bn_number as string,
+      ownerEmail: b.owner?.email ?? null,
+      registeredName: b.business.cac_registered_name,
+      registerStatus: b.business.cac_register_status,
+      note: b.business.cac_check_note,
+    }));
+
   const weekAgo = new Date(Date.parse(`${todayInLagos()}T00:00:00+01:00`) - 7 * 86400000).toISOString();
   const scores = businesses.map((b) => b.view.complianceScore.percent).filter((p): p is number => p !== null);
   const avgScore = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null;
@@ -74,10 +90,12 @@ export default async function AdminPage() {
     { label: "Receipts to review", value: reviewItems.length, tone: reviewItems.length ? "warn" : undefined },
     { label: "Filings verified", value: allRecords.filter((r) => r.proofStatus === "verified").length },
     { label: "Filed, no proof yet", value: allRecords.filter((r) => r.proofStatus === "none").length },
+    { label: "CAC numbers to confirm", value: cacItems.length, tone: cacItems.length ? "warn" : undefined },
+    { label: "CAC confirmed", value: businesses.filter((b) => b.business.cac_status === "verified").length, tone: "good" },
     { label: "Not CAC registered", value: businesses.filter((b) => b.profile?.is_registered === false).length },
     {
       label: "CAC number missing/invalid",
-      value: businesses.filter((b) => b.profile?.is_registered !== false && !(b.business.rc_bn_number && isValidCacNumber(b.business.rc_bn_number))).length,
+      value: businesses.filter((b) => b.profile?.is_registered !== false && !(b.business.rc_bn_number && isValidCacNumber(b.business.rc_bn_number, b.business.business_type))).length,
     },
   ];
 
@@ -145,7 +163,10 @@ export default async function AdminPage() {
     ownerEmail: b.owner?.email ?? null,
     ownerPhone: b.owner?.phone ?? null,
     cacNumber: b.business.rc_bn_number,
-    cacValid: !!b.business.rc_bn_number && isValidCacNumber(b.business.rc_bn_number),
+    cacValid:
+      !!b.business.rc_bn_number &&
+      isValidCacNumber(b.business.rc_bn_number, b.business.business_type) &&
+      b.business.cac_status === "verified",
     registered: b.profile?.is_registered ?? null,
     score: b.view.complianceScore.percent,
     areas: b.view.obligationCards.map((c) => ({ code: c.code, verdict: c.verdict, label: c.label })),
@@ -170,6 +191,17 @@ export default async function AdminPage() {
             <span>{s.label}</span>
           </div>
         ))}
+      </section>
+
+      <section className="dash-card admin-section" id="cac-queue">
+        <h2 className="dash-card-title">CAC numbers to confirm ({cacItems.length})</h2>
+        <p className="admin-muted" style={{ marginBottom: "0.75rem" }}>
+          A CAC number only counts once it&apos;s confirmed on the CAC register. Search the number on the CAC public
+          search and check the name matches the business. Then approve it, record an issue (for example registered but not
+          active), or reject it if the number isn&apos;t on the register. The Rulla officer also gets a WhatsApp alert for
+          each new number.
+        </p>
+        <AdminCacQueue items={cacItems} reviewerId={me.id} />
       </section>
 
       <section className="dash-card admin-section">

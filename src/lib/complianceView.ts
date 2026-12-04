@@ -44,7 +44,7 @@ export function buildComplianceView({
   financialYearEndMonth,
   today,
 }: {
-  business: Pick<Business, "business_type" | "rc_bn_number">;
+  business: Pick<Business, "business_type" | "rc_bn_number" | "cac_status" | "cac_check_note">;
   profile: Partial<BusinessProfile> | null;
   resultByCode: Map<string, AreaResult>;
   filingRecords: FilingRecord[];
@@ -61,6 +61,10 @@ export function buildComplianceView({
     // filed alone keeps deadlines tracked but doesn't make it compliant.
     tracked[code] = t.verified;
   }
+  // A registered business's CAC area stays amber until its CAC number has
+  // been confirmed on the CAC register, not just typed in.
+  const cacConfirmed = business.cac_status === "verified";
+  if (profile?.is_registered === true && !cacConfirmed) tracked.CAC = false;
 
   const filingStatus = {
     vat: profile?.vat_filing_status ?? null,
@@ -91,6 +95,14 @@ export function buildComplianceView({
   // One short line under each card that explains the badge without a tap.
   function cardHint(code: string, verdict: ReturnType<typeof areaVerdict>): string | null {
     if (verdict === "unregistered") return "Register your business with CAC. Rulla can do it for you.";
+    if (code === "CAC" && profile?.is_registered === true && !cacConfirmed && verdict !== "not_applicable") {
+      if (business.cac_status === "rejected") return "We couldn't find your CAC number on the CAC register.";
+      if (business.cac_status === "issue")
+        return business.cac_check_note
+          ? `CAC issue: ${business.cac_check_note}. Message the Rulla officer to sort it out.`
+          : "There's an issue with your CAC registration. Message the Rulla officer.";
+      if (business.cac_status === "pending") return "Waiting for CAC check. A Rulla officer is confirming your number on the CAC register.";
+    }
     const t = isTrackedCode(code) ? trackers.get(code) : undefined;
     if ((verdict === "compliant" || verdict === "attention") && t) {
       if (t.hasRecords && !t.upToDate) return `${t.next.label} was due ${formatDate(t.next.dueDate)}.`;
@@ -131,7 +143,13 @@ export function buildComplianceView({
       status,
       verdict,
       label:
-        verdict !== "attention" || !tracker?.hasRecords
+        area.code === "CAC" && verdict === "attention" && profile?.is_registered === true && business.cac_status === "rejected"
+          ? "CAC not found"
+          : area.code === "CAC" && verdict === "attention" && profile?.is_registered === true && business.cac_status === "issue"
+            ? "CAC issue"
+            : area.code === "CAC" && verdict === "attention" && profile?.is_registered === true && business.cac_status === "pending"
+            ? "Waiting for CAC check"
+            : verdict !== "attention" || !tracker?.hasRecords
           ? verdictLabel(verdict, status)
           : overdue
             ? "Overdue"
@@ -175,8 +193,28 @@ export function buildComplianceView({
   const notifications: ShellNotification[] = [];
   if (profile?.is_registered === false) {
     notifications.push({ id: "cac-register", text: "Your business isn't registered with CAC yet.", tone: "warning", code: "CAC" });
-  } else if (profile?.is_registered === true && (!business.rc_bn_number || !isValidCacNumber(business.rc_bn_number))) {
+  } else if (profile?.is_registered === true && (!business.rc_bn_number || !isValidCacNumber(business.rc_bn_number, business.business_type))) {
     notifications.push({ id: "cac-details", text: "Complete your CAC details.", tone: "danger" });
+  } else if (profile?.is_registered === true && business.cac_status === "rejected") {
+    notifications.push({
+      id: "cac-rejected",
+      text: business.cac_check_note
+        ? `We couldn't confirm your CAC number: ${business.cac_check_note}`
+        : "We couldn't find your CAC number on the CAC register. Please check it.",
+      tone: "danger",
+      code: "CAC",
+    });
+  } else if (profile?.is_registered === true && business.cac_status === "issue") {
+    notifications.push({
+      id: "cac-issue",
+      text: business.cac_check_note
+        ? `There's an issue with your CAC: ${business.cac_check_note}. Message the Rulla officer to sort it out.`
+        : "There's an issue with your CAC registration. Message the Rulla officer.",
+      tone: "danger",
+      code: "CAC",
+    });
+  } else if (profile?.is_registered === true && business.cac_status === "pending") {
+    notifications.push({ id: "cac-pending", text: "Waiting for CAC check. A Rulla officer is confirming your CAC number.", tone: "info", code: "CAC" });
   }
   for (const card of obligationCards) {
     const t = card.tracker;

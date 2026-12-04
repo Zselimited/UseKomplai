@@ -12,6 +12,7 @@ import {
 } from "@/lib/complianceEngine";
 import { getApprovedRules } from "@/lib/supabase/queries";
 import { isValidCacNumber, normalizeCacNumber } from "@/lib/cac";
+import { cacNumberTaken, requestCacCheck } from "@/lib/cacLookup";
 
 // localStorage doesn't exist during SSR, so reading it during the initial
 // render (e.g. a lazy useState initializer) produces a different result
@@ -76,14 +77,18 @@ export default function OnboardingForm() {
       let businessId = existingMembership?.business_id as string | undefined;
 
       if (!businessId) {
+        // A number another business already uses is left blank here; the
+        // dashboard then asks them for the right one.
+        const cacCandidate =
+          savedAssessment?.cacRegNumber && isValidCacNumber(savedAssessment.cacRegNumber, savedAssessment.businessType)
+            ? normalizeCacNumber(savedAssessment.cacRegNumber)
+            : null;
+        const cacNumber = cacCandidate && !(await cacNumberTaken(supabase, cacCandidate)) ? cacCandidate : null;
         const { data: newBusiness, error: createError } = await supabase.rpc(
           "create_business_with_owner",
           {
             p_legal_name: legalName,
-            p_rc_bn_number:
-              savedAssessment?.cacRegNumber && isValidCacNumber(savedAssessment.cacRegNumber)
-                ? normalizeCacNumber(savedAssessment.cacRegNumber)
-                : null,
+            p_rc_bn_number: cacNumber,
             p_business_type: savedAssessment?.businessType || null,
             p_industry: savedAssessment?.industry || null,
             p_state_of_operation: savedAssessment?.state || null,
@@ -180,6 +185,7 @@ export default function OnboardingForm() {
         if (obligationsError) throw obligationsError;
       }
 
+      if (businessId) await requestCacCheck(businessId);
       clearAssessmentAnswers();
       router.push("/dashboard");
       router.refresh();

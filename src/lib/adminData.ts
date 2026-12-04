@@ -5,7 +5,7 @@ import { buildComplianceView, type AreaResult, type ComplianceView } from "@/lib
 import { todayInLagos, type FilingRecord } from "@/lib/filingSchedule";
 
 const BUSINESS_COLUMNS =
-  "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at";
+  "id, legal_name, trading_name, rc_bn_number, business_type, date_registered, industry, state_of_operation, description, operates_in_multiple_states, created_at, updated_at, cac_status, cac_registered_name, cac_register_status, cac_checked_at, cac_check_method, cac_check_note";
 const PROFILE_COLUMNS =
   "id, business_id, is_registered, number_of_employees, has_employees, uses_contractors, estimated_annual_revenue_band, sells_taxable_goods_or_services, is_vat_registered, has_tin, tin_number, paye_currently_remitted, wht_applies, has_tcc, vat_filing_status, paye_filing_status, wht_filing_status, cac_last_return_status, diagnostic_completed_at, financial_year_end_month, updated_at";
 const RECORD_COLUMNS =

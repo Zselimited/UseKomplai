@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getUserBusiness } from "@/lib/supabase/queries";
+import { getUserBusiness, getUserProfile } from "@/lib/supabase/queries";
 import OnboardingForm from "./OnboardingForm";
 
 export const metadata: Metadata = {
@@ -17,6 +17,12 @@ export default async function OnboardingPage() {
 
   if (!user) {
     redirect("/login?next=/onboarding");
+  }
+
+  // Rulla team members never fill in business details, they manage everyone else's.
+  const profile = await getUserProfile(supabase, user.id);
+  if (profile?.role === "admin") {
+    redirect("/admin");
   }
 
   // Already onboarded, don't let them accidentally create a second

@@ -1,7 +1,20 @@
 import Link from "next/link";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-/** Admin chrome: dark purple top bar, nothing shared with the user dashboard. */
-export default function AdminFrame({ children }: { children: React.ReactNode }) {
+/** Admin chrome: dark top bar, nothing shared with the user dashboard. */
+export default async function AdminFrame({ children, showAlerts = true }: { children: React.ReactNode; showAlerts?: boolean }) {
+  // Live count of CAC numbers waiting for an officer, shown on every admin page.
+  let cacWaiting = 0;
+  if (showAlerts) {
+    const supabase = await createSupabaseServerClient();
+    const { count } = await supabase
+      .from("businesses")
+      .select("id", { count: "exact", head: true })
+      .eq("cac_status", "pending")
+      .not("rc_bn_number", "is", null);
+    cacWaiting = count ?? 0;
+  }
+
   return (
     <div className="admin-shell">
       <header className="admin-topbar">
@@ -12,6 +25,12 @@ export default function AdminFrame({ children }: { children: React.ReactNode }) 
             <span className="admin-badge">Admin</span>
           </Link>
           <nav className="admin-topbar-nav">
+            {cacWaiting > 0 && (
+              <Link href="/admin#cac-queue" prefetch={false} className="admin-topbar-alert">
+                <span className="admin-topbar-alert-dot" aria-hidden="true" />
+                {cacWaiting} CAC to confirm
+              </Link>
+            )}
             <Link href="/admin" prefetch={false} className="admin-topbar-link">
               Overview
             </Link>
@@ -29,7 +48,7 @@ export default function AdminFrame({ children }: { children: React.ReactNode }) 
 /** Shown to anyone signed in without the admin role. */
 export function AdminDenied({ email }: { email: string | null }) {
   return (
-    <AdminFrame>
+    <AdminFrame showAlerts={false}>
       <section className="dash-card admin-denied">
         <h1 className="admin-title">Admin access only</h1>
         <p className="admin-muted">

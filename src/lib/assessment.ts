@@ -9,7 +9,7 @@ import {
   CAC_LAST_RETURN_OPTIONS,
   registrationYearOptions,
 } from "@/lib/nigeria";
-import { isValidCacNumber, CAC_NUMBER_ERROR } from "@/lib/cac";
+import { cacNumberError } from "@/lib/cac";
 
 export type YesNo = "yes" | "no" | "";
 
@@ -73,7 +73,7 @@ export type QuestionDef =
       placeholder?: string;
       skip?: (answers: AssessmentAnswers) => boolean;
       // Returns an error message when the typed answer is not acceptable.
-      validate?: (value: string) => string | null;
+      validate?: (value: string, answers: AssessmentAnswers) => string | null;
     };
 
 const YES_NO_OPTIONS = [
@@ -112,7 +112,7 @@ export const QUESTIONS: QuestionDef[] = [
     question: "What is your CAC registration number?",
     placeholder: "e.g. RC1234567 or BN3456789",
     skip: (answers) => answers.registered !== "yes",
-    validate: (value) => (isValidCacNumber(value) ? null : CAC_NUMBER_ERROR),
+    validate: (value, answers) => cacNumberError(value, answers.businessType),
   },
   {
     id: "yearRegistered",

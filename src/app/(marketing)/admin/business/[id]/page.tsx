@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getUserProfile } from "@/lib/supabase/queries";
-import { isValidCacNumber } from "@/lib/cac";
+import { isValidCacNumber, CAC_PUBLIC_SEARCH_URL } from "@/lib/cac";
 import { complianceScoreLabel } from "@/lib/complianceEngine";
 import { formatDate } from "@/lib/filingSchedule";
 import { loadAdminData, ownerWhatsAppLink, periodLabel, shortDate } from "@/lib/adminData";
@@ -11,6 +11,7 @@ import { IconWhatsApp } from "@/components/icons";
 import BusinessDetailsCard, { BUSINESS_TYPE_LABELS } from "../../../dashboard/BusinessDetailsCard";
 import AdminFrame, { AdminDenied } from "../../AdminFrame";
 import AdminReviewQueue, { type ReviewItem } from "../../AdminReviewQueue";
+import AdminCacQueue from "../../AdminCacQueue";
 
 export const metadata: Metadata = {
   title: "Business | Rulla Admin",
@@ -73,7 +74,7 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
     owner?.phone,
     `Hello ${firstName}, this is the Rulla team reaching out about ${business.legal_name}'s compliance.`
   );
-  const cacOk = !!business.rc_bn_number && isValidCacNumber(business.rc_bn_number);
+  const cacOk = !!business.rc_bn_number && isValidCacNumber(business.rc_bn_number, business.business_type);
 
   return (
     <AdminFrame>
@@ -92,12 +93,33 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
             {profile?.is_registered === false ? (
               <span className="admin-tag is-warn">Not CAC registered</span>
             ) : business.rc_bn_number ? (
-              <span className={`admin-tag ${cacOk ? "is-ok" : "is-bad"}`}>
+              <span
+                className={`admin-tag ${
+                  !cacOk || business.cac_status === "rejected" || business.cac_status === "issue"
+                    ? "is-bad"
+                    : business.cac_status === "verified"
+                      ? "is-ok"
+                      : "is-warn"
+                }`}
+              >
                 {business.rc_bn_number}
-                {cacOk ? "" : " (invalid)"}
+                {!cacOk
+                  ? " (invalid)"
+                  : business.cac_status === "verified"
+                    ? ` · confirmed on CAC${business.cac_registered_name ? ` as ${business.cac_registered_name}` : ""}`
+                    : business.cac_status === "rejected"
+                      ? " · not found on CAC"
+                      : business.cac_status === "issue"
+                        ? ` · issue: ${business.cac_check_note ?? "see notes"}`
+                      : " · waiting for CAC check"}
               </span>
             ) : (
               <span className="admin-tag is-bad">CAC number missing</span>
+            )}
+            {business.rc_bn_number && (
+              <a className="admin-tag" href={CAC_PUBLIC_SEARCH_URL} target="_blank" rel="noopener noreferrer">
+                Check on CAC register ↗
+              </a>
             )}
             {item.actionCount > 0 && <span className="admin-tag is-warn">{item.actionCount} need action</span>}
           </div>
@@ -134,6 +156,29 @@ export default async function AdminBusinessPage({ params }: { params: Promise<{ 
         </section>
 
         <section className="dash-card admin-section">
+          {(business.cac_status === "pending" || business.cac_status === "issue") && business.rc_bn_number && profile?.is_registered !== false && (
+            <>
+              <h2 className="dash-card-title">Confirm CAC number</h2>
+              <AdminCacQueue
+                reviewerId={me.id}
+                items={[
+                  {
+                    businessId: business.id,
+                    businessName: business.legal_name,
+                    businessType: business.business_type
+                      ? BUSINESS_TYPE_LABELS[business.business_type] ?? business.business_type
+                      : "Type not set",
+                    cacNumber: business.rc_bn_number,
+                    ownerEmail: owner?.email ?? null,
+                    status: business.cac_status,
+                    registeredName: business.cac_registered_name,
+                    registerStatus: business.cac_register_status,
+                    note: business.cac_check_note,
+                  },
+                ]}
+              />
+            </>
+          )}
           <h2 className="dash-card-title">What they need to do ({view.notifications.length})</h2>
           {view.notifications.length === 0 ? (
             <p className="admin-muted">Nothing outstanding right now.</p>
