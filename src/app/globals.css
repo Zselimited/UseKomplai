@@ -6296,3 +6296,35 @@ a.admin-card:hover {
   white-space: nowrap;
   border: 0;
 }
+
+/* Desktop sidebar: close (X) next to the logo, menu button to reopen. */
+.shell-sidebar-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.shell-sidebar-head .shell-sidebar-close {
+  width: 32px;
+  height: 32px;
+  margin-top: -0.15rem;
+  flex-shrink: 0;
+}
+@media (min-width: 1024px) {
+  .app-shell.is-collapsed {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell.is-collapsed .shell-sidebar {
+    display: none;
+  }
+  .app-shell.is-collapsed .shell-menu-btn {
+    display: inline-flex;
+  }
+  .app-shell.is-collapsed .shell-topbar-logo {
+    display: block;
+  }
+  .app-shell.is-collapsed .shell-topbar-logo img {
+    height: 26px;
+    width: auto;
+  }
+}

@@ -37,7 +37,7 @@ export default async function AdminFrame({
     <div className="admin-shell">
       <header className="admin-topbar">
         <div className="admin-topbar-inner">
-          <Link href="/admin" prefetch={false} className="admin-topbar-home">
+          <Link href="/" prefetch={false} className="admin-topbar-home" aria-label="Rulla home page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-rulla-white.png" alt="Rulla" />
             <span className="admin-badge">Admin</span>

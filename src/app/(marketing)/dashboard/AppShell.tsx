@@ -223,17 +223,28 @@ export default function AppShell({
 }) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Desktop only: the sidebar can be hidden and shown again.
+  const [collapsed, setCollapsed] = useState(false);
   const items = navItems(supportLink, isAdmin);
   const close = () => setMenuOpen(false);
+  const toggleMenu = () => {
+    if (window.matchMedia("(min-width: 1024px)").matches) setCollapsed((c) => !c);
+    else setMenuOpen(true);
+  };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${collapsed ? "is-collapsed" : ""}`}>
       <ActivityTracker />
       <aside className="shell-sidebar">
-        <Link href="/dashboard" prefetch={false} className="shell-logo">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-rulla-white.png" alt="Rulla" />
-        </Link>
+        <div className="shell-sidebar-head">
+          <Link href="/" prefetch={false} className="shell-logo" aria-label="Rulla home page">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-rulla-white.png" alt="Rulla" />
+          </Link>
+          <button type="button" className="shell-icon-btn is-light shell-sidebar-close" aria-label="Close menu" onClick={() => setCollapsed(true)}>
+            <IconX />
+          </button>
+        </div>
         <NavList items={items} pathname={pathname} onNavigate={close} />
         <SignOutLink />
       </aside>
@@ -242,8 +253,10 @@ export default function AppShell({
       <div className={`shell-drawer-backdrop ${menuOpen ? "is-open" : ""}`} onClick={close} aria-hidden="true" />
       <aside className={`shell-drawer ${menuOpen ? "is-open" : ""}`} aria-hidden={!menuOpen}>
         <div className="shell-drawer-head">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo-rulla-white.png" alt="Rulla" />
+          <Link href="/" prefetch={false} onClick={close} aria-label="Rulla home page">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/logo-rulla-white.png" alt="Rulla" />
+          </Link>
           <button type="button" className="shell-icon-btn is-light" aria-label="Close menu" onClick={close}>
             <IconX />
           </button>
@@ -254,10 +267,15 @@ export default function AppShell({
 
       <div className="shell-main">
         <header className="shell-topbar">
-          <button type="button" className="shell-icon-btn shell-menu-btn" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+          <button
+            type="button"
+            className="shell-icon-btn shell-menu-btn"
+            aria-label={collapsed ? "Show menu" : "Open menu"}
+            onClick={toggleMenu}
+          >
             <IconMenu />
           </button>
-          <Link href="/dashboard" prefetch={false} className="shell-topbar-logo">
+          <Link href="/" prefetch={false} className="shell-topbar-logo" aria-label="Rulla home page">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/logo-rulla.png" alt="Rulla" />
           </Link>
