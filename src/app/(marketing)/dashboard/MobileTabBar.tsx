@@ -8,8 +8,9 @@ import { openVault } from "./VaultSoon";
 // App-style bottom navigation, mobile only (hidden on desktop in CSS).
 // Records and the AI assistant join here once they ship.
 const TABS = [
-  { href: "/dashboard", label: "Home", Icon: IconHome, match: "/dashboard" },
-  { href: "/dashboard#compliance", label: "Compliance", Icon: IconCheckCircle, match: null },
+  // Home goes to the Rulla home page, like the logo.
+  { href: "/", label: "Home", Icon: IconHome, match: "/" },
+  { href: "/dashboard#compliance", label: "Compliance", Icon: IconCheckCircle, match: "/dashboard" },
   { href: "/dashboard/business", label: "Profile", Icon: IconUser, match: "/dashboard/business" },
 ];
 
