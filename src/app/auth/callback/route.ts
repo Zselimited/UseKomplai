@@ -18,5 +18,7 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  return NextResponse.redirect(`${origin}/login?error=link_expired`);
+  // A failed reset link goes back to the reset page so they can ask for a new one.
+  const failed = safeNext === "/reset-password" ? "/forgot-password?error=link_expired" : "/login?error=link_expired";
+  return NextResponse.redirect(`${origin}${failed}`);
 }

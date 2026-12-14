@@ -5,6 +5,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
 import { IconMenu, IconX } from "./icons";
+import MobileTabBar from "@/app/(marketing)/dashboard/MobileTabBar";
+import VaultSoon from "@/app/(marketing)/dashboard/VaultSoon";
 
 const NAV_LINKS = [
   { href: "/#how-it-works", label: "How It Works" },
@@ -51,6 +53,7 @@ export default function Header() {
   const accountLabel = isLoggedIn ? "Dashboard" : "Log in";
 
   return (
+    <>
     <header className={`site-header ${scrolled ? "is-scrolled" : ""}`}>
       <div className="container site-header-inner">
         <Link href="/" className="brand">
@@ -100,5 +103,13 @@ export default function Header() {
         )}
       </nav>
     </header>
+    {/* Signed-in visitors on a phone keep the app tabs, so the dashboard is one tap away. */}
+    {isLoggedIn && (
+      <>
+        <MobileTabBar />
+        <VaultSoon />
+      </>
+    )}
+    </>
   );
 }

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import SignupForm from "./SignupForm";
 
 export const metadata: Metadata = {
@@ -23,12 +24,15 @@ export default async function SignupPage({
         </Link>
         <div className="auth-split-copy">
           <h1>
-            Stay compliant, <span className="accent">effortlessly.</span>
+            Never miss a filing <span className="accent">again.</span>
           </h1>
           <p>
-            Join Nigerian businesses using Rulla to track VAT, PAYE, CAC
-            and more, backed by real regulatory sources, not guesswork.
+            Keep your CAC, VAT, PAYE and tax dates on one dashboard, with a
+            reminder before each one is due.
           </p>
+        </div>
+        <div className="auth-split-photo">
+          <Image src="/images/founder-laptop-win.jpg" alt="A business owner celebrating at her laptop" fill sizes="420px" />
         </div>
       </div>
 

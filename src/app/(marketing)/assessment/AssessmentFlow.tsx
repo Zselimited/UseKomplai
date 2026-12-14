@@ -301,10 +301,10 @@ export default function AssessmentFlow() {
           <span className="eyebrow" style={{ justifyContent: "center" }}>
             Assessment complete
           </span>
-          <h2 style={{ fontSize: "1.4rem", marginTop: "0.3rem" }}>Congratulations!</h2>
+          <h2 style={{ fontSize: "1.4rem", marginTop: "0.3rem" }}>Your results are ready</h2>
           <p className="muted">
-            Your preliminary compliance results are ready. Create a free
-            account or log in to see them.
+            Create a free account or log in to see which filings apply to
+            your business, and when they&apos;re due.
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             <Link href="/signup?next=/onboarding" className="btn btn-primary btn-lg">

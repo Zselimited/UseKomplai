@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import Image from "next/image";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = {
@@ -29,6 +30,9 @@ export default async function LoginPage({
             Log in to see your business&apos;s compliance dashboard and
             what&apos;s due next.
           </p>
+        </div>
+        <div className="auth-split-photo">
+          <Image src="/images/owner-on-phone.jpg" alt="A business owner checking her phone" fill sizes="420px" />
         </div>
       </div>
 

@@ -1,196 +1,228 @@
 import Link from "next/link";
-import Reveal from "@/components/Reveal";
+import Image from "next/image";
 import {
   IconArrowRight,
   IconCheckCircle,
-  IconAlertCircle,
-  IconClock,
   IconLayers,
   IconBuilding,
   IconUsers,
   IconFileText,
   IconShield,
   IconChevronDown,
+  IconBell,
 } from "@/components/icons";
 
-const VIZ_ITEMS = [
-  { code: "CAC", label: "CAC Annual Returns", status: "likely_applicable", statusLabel: "Likely applicable" },
-  { code: "VAT", label: "VAT", status: "needs_review", statusLabel: "Needs review" },
-  { code: "PAYE", label: "PAYE", status: "likely_applicable", statusLabel: "Likely applicable" },
-  { code: "WHT", label: "Withholding Tax", status: "may_apply", statusLabel: "May apply" },
-  { code: "CIT", label: "Company Income Tax", status: "likely_applicable", statusLabel: "Likely applicable" },
+const STEPS = [
+  { title: "Tell us about your business", body: "What kind of business it is, where you operate and whether you have staff." },
+  { title: "Answer a few short questions", body: "Mostly yes or no. No tax terms you need to look up." },
+  { title: "See what applies to you", body: "A list of the filings that likely apply to your business, and the ones that don't." },
+  { title: "Stay ahead of the dates", body: "Save it to your dashboard and we'll remind you before each deadline." },
 ];
 
-const HOW_IT_WORKS = [
-  { title: "Tell us about your business", body: "Business type, location, industry, employees and other relevant information." },
-  { title: "Answer a few questions", body: "A simple, personalised compliance assessment." },
-  { title: "See what may apply", body: "Rulla produces a preliminary view of relevant compliance areas." },
-  { title: "Manage it in one place", body: "Save your assessment and eventually manage obligations from your dashboard." },
-];
-
-const COMPLIANCE_AREAS = [
-  { n: "01", code: "CAC", name: "CAC", icon: IconBuilding, description: "Corporate registration and annual compliance." },
-  { n: "02", code: "VAT", name: "VAT", icon: IconLayers, description: "Understand VAT-related compliance considerations." },
-  { n: "03", code: "PAYE", name: "PAYE", icon: IconUsers, description: "Understand employer-related tax considerations." },
-  { n: "04", code: "WHT", name: "WHT", icon: IconFileText, description: "Understand withholding tax considerations." },
-  { n: "05", code: "CIT", name: "CIT", icon: IconShield, description: "Understand company income tax considerations." },
+const AREAS = [
+  {
+    code: "CAC",
+    name: "CAC annual returns",
+    icon: IconBuilding,
+    description: "Every registered business files these with the Corporate Affairs Commission each year, even in a year with no sales.",
+  },
+  {
+    code: "VAT",
+    name: "VAT",
+    icon: IconLayers,
+    description: "If you sell taxable goods or services, you may need to charge VAT and file a return every month.",
+  },
+  {
+    code: "PAYE",
+    name: "PAYE",
+    icon: IconUsers,
+    description: "If you pay staff, you take their income tax out of their salary and pay it to the state every month.",
+  },
+  {
+    code: "WHT",
+    name: "Withholding tax",
+    icon: IconFileText,
+    description: "Some payments to suppliers and contractors mean you keep back part of the payment as tax and send it on.",
+  },
+  {
+    code: "CIT",
+    name: "Company income tax",
+    icon: IconShield,
+    description: "Tax on your company's profit, filed once a year. Small companies may pay nothing but still have to file.",
+  },
 ];
 
 const FAQ = [
   {
     q: "What is Rulla?",
-    a: "Rulla is a platform that helps Nigerian businesses understand, assess and organise the compliance areas that may apply to them, in one place.",
+    a: "Rulla shows Nigerian businesses which compliance filings apply to them, when each one is due, and reminds them before the deadline.",
   },
   {
-    q: "Can I check my compliance without creating an account?",
-    a: "Yes. The compliance assessment is free to start and doesn't require an account; you'll only need one if you want to save your results.",
+    q: "Do I need an account to check my business?",
+    a: "No. You can do the check first. You only need an account if you want to save your results and get reminders.",
   },
   {
-    q: "How does the compliance assessment work?",
-    a: "You answer a short series of questions about your business (type, registration status, employees and a few others), and Rulla gives you a preliminary view of which compliance areas may be relevant.",
+    q: "How does the check work?",
+    a: "You answer questions about your business: what type it is, whether it's registered with CAC, whether you have staff, and a few more. Rulla then lists the filings that likely apply to you.",
   },
   {
-    q: "Does Rulla provide legal or tax advice?",
-    a: "No. Rulla provides informational compliance guidance, not professional legal or tax advice. Actual requirements depend on your specific business and current law.",
+    q: "Is this legal or tax advice?",
+    a: "No. Rulla gives you general information so you understand where you stand. For decisions about your own business, speak to an accountant or a lawyer.",
   },
   {
-    q: "Which compliance areas does Rulla cover?",
-    a: "Today, Rulla covers CAC annual returns, VAT, PAYE, withholding tax and company income tax, with more areas planned.",
+    q: "What does Rulla cover right now?",
+    a: "CAC annual returns, VAT, PAYE, withholding tax and company income tax. More are on the way.",
   },
 ];
 
 export default function HomePage() {
   return (
-    <main>
-      {/* ============ 1. Hero ============ */}
-      <section className="hero-section section-dark">
-        <div className="container hero-grid">
-          <div className="hero-copy">
-            <span className="eyebrow">Business compliance, made simpler.</span>
-            <h1 className="display-heading">
-              Your business compliance. <em>Finally in one place.</em>
-            </h1>
-            <p>
-              Rulla helps Nigerian businesses understand, assess and
-              organise their compliance obligations, without the
-              confusion.
+    <main className="home">
+      {/* Hero */}
+      <section className="home-hero">
+        <div className="container home-hero-grid">
+          <div className="home-hero-copy">
+            <p className="home-kicker">For Nigerian business owners</p>
+            <h1>Know what your business owes, and when it&apos;s due.</h1>
+            <p className="home-lead">
+              CAC annual returns, VAT, PAYE, withholding tax, company income tax. Answer a few questions and Rulla shows
+              you which ones apply to your business, with the dates.
             </p>
-            <div className="hero-cta-row">
-              <Link href="/assessment" className="btn btn-primary btn-lg">
-                Check My Compliance
+            <div className="home-cta-row">
+              <Link href="/assessment" className="btn btn-lg home-btn-orange">
+                Check my business
                 <IconArrowRight className="btn-arrow" />
               </Link>
-              <Link href="/#compliance-areas" className="btn btn-outline btn-lg">
-                See Compliance Areas
+              <Link href="/#how-it-works" className="btn btn-lg home-btn-ghost">
+                How it works
               </Link>
             </div>
-            <div className="hero-microcopy">
-              <IconCheckCircle />
-              No account needed to start.
-            </div>
+            <p className="home-note">
+              <IconCheckCircle /> Free to check. No account needed.
+            </p>
           </div>
 
-          <div className="product-viz" aria-hidden="true">
-            <div className="viz-floater f1" />
-            <div className="viz-floater f2" />
-            <div className="floating-badge hero-floating-badge">
-              <strong>5</strong>
-              Compliance areas covered
-            </div>
-            <div className="viz-panel">
-              <div className="viz-panel-head">
-                <h4>Compliance Overview</h4>
-                <span className="viz-tag">Sample data</span>
+          <div className="home-hero-photo">
+            <Image
+              src="/images/owner-on-phone.jpg"
+              alt="A business owner checking her phone on the way to work"
+              fill
+              priority
+              sizes="(max-width: 900px) 90vw, 480px"
+            />
+            <div className="home-hero-card" aria-hidden="true">
+              <span className="home-hero-card-icon">
+                <IconBell />
+              </span>
+              <div>
+                <strong>CAC annual returns</strong>
+                <span>Due in 12 days</span>
               </div>
-
-              <div className="viz-profile-row">
-                <span className="viz-avatar">
-                  <IconBuilding className="h-4 w-4" />
-                </span>
-                <div>
-                  <div className="biz-name">Business Profile</div>
-                  <div className="biz-meta">LLC · Lagos · 8 employees</div>
-                </div>
-              </div>
-
-              <div className="viz-progress-track">
-                <div className="viz-progress-fill" />
-              </div>
-
-              <div className="viz-items">
-                {VIZ_ITEMS.map((item) => (
-                  <div className="viz-item" key={item.code}>
-                    <span className="viz-item-label">
-                      <span className="viz-item-code">{item.code}</span>
-                      {item.label}
-                    </span>
-                    <span className={`status-pill status-${item.status}`}>
-                      {item.status === "likely_applicable" && <IconCheckCircle />}
-                      {item.status === "needs_review" && <IconAlertCircle />}
-                      {item.status === "may_apply" && <IconClock />}
-                      {item.statusLabel}
-                    </span>
-                  </div>
-                ))}
-              </div>
-              <p className="viz-disclaimer">
-                Illustrative product preview, not real regulatory data.
-              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* ============ How it works ============ */}
-      <section className="section" id="how-it-works">
-        <div className="container">
-          <div className="section-head">
-            <span className="eyebrow">How it works</span>
-            <h2 className="display-heading">
-              From questions to <em>clarity.</em>
-            </h2>
+      {/* The problem */}
+      <section className="section home-split">
+        <div className="container home-split-grid">
+          <div className="home-photo home-photo-tall">
+            <Image
+              src="/images/team-reviewing.jpg"
+              alt="Three colleagues going through their business paperwork on a laptop"
+              fill
+              sizes="(max-width: 900px) 90vw, 460px"
+            />
           </div>
+          <div className="home-split-copy">
+            <h2>Running a business is enough work.</h2>
+            <p>
+              Most owners only hear about a missed filing when the penalty notice arrives. By then the fines have been
+              adding up for months.
+            </p>
+            <p>
+              Rulla keeps every date in one place, explains each filing in plain English and reminds you before it&apos;s
+              late. You spend less time worrying about paperwork and more time on the business.
+            </p>
+            <ul className="home-ticks">
+              <li>
+                <IconCheckCircle /> See only what applies to your business
+              </li>
+              <li>
+                <IconCheckCircle /> Every deadline on one calendar
+              </li>
+              <li>
+                <IconCheckCircle /> Reminders before each due date
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
-          <Reveal>
-            <div className="timeline">
-              <div className="timeline-fill" />
-              {HOW_IT_WORKS.map((step, i) => (
-                <div className="timeline-step" key={step.title}>
-                  <span className="step-num">{String(i + 1).padStart(2, "0")}</span>
-                  <div className="timeline-step-body">
+      {/* How it works */}
+      <section className="section home-how" id="how-it-works">
+        <div className="container home-split-grid is-flipped">
+          <div className="home-split-copy">
+            <h2>How it works</h2>
+            <ol className="home-steps">
+              {STEPS.map((step, i) => (
+                <li key={step.title}>
+                  <span className="home-step-num">{i + 1}</span>
+                  <div>
                     <h3>{step.title}</h3>
                     <p>{step.body}</p>
                   </div>
-                </div>
+                </li>
               ))}
-            </div>
-          </Reveal>
+            </ol>
+            <Link href="/assessment" className="btn btn-primary btn-lg">
+              Start the check
+              <IconArrowRight className="btn-arrow" />
+            </Link>
+          </div>
+          <div className="home-photo home-photo-tall">
+            <Image
+              src="/images/owner-at-laptop.jpg"
+              alt="A business owner smiling as she works through the questions on her laptop"
+              fill
+              sizes="(max-width: 900px) 90vw, 460px"
+            />
+          </div>
         </div>
       </section>
 
-      {/* ============ Compliance areas ============ */}
-      <section className="section section-dark" id="compliance-areas">
+      {/* Fix it early */}
+      <section className="home-banner">
+        <Image src="/images/compliance-blocks.jpg" alt="" fill sizes="100vw" className="home-banner-bg" />
+        <div className="container home-banner-inner">
+          <h2>
+            Fix compliance <span>before it becomes a crisis.</span>
+          </h2>
+          <p>Sorting it out early costs far less than sorting it out after the penalties.</p>
+          <Link href="/assessment" className="btn btn-lg home-btn-orange">
+            Check my business
+            <IconArrowRight className="btn-arrow" />
+          </Link>
+        </div>
+      </section>
+
+      {/* What we cover */}
+      <section className="section" id="compliance-areas">
         <div className="container">
-          <div className="section-head">
-            <span className="eyebrow">Compliance areas</span>
-            <h2 className="display-heading">
-              Understand the areas that <em>matter</em> to your business.
-            </h2>
+          <div className="home-section-head">
+            <h2>What Rulla covers</h2>
+            <p>The five filings most Nigerian businesses deal with. The check tells you which ones are yours.</p>
           </div>
-          <div className="compliance-grid">
-            {COMPLIANCE_AREAS.map((area) => (
-              <Link href="/assessment" className="compliance-card" key={area.code}>
-                <div className="compliance-card-head">
-                  <span className="icon-tile" style={{ marginBottom: 0 }}>
-                    <area.icon />
-                  </span>
-                  <span className="card-number-sm">{area.n}</span>
-                </div>
-                <div className="code">{area.code}</div>
+          <div className="home-areas">
+            {AREAS.map((area) => (
+              <Link href="/assessment" className="home-area" key={area.code}>
+                <span className="home-area-icon">
+                  <area.icon />
+                </span>
                 <h3>{area.name}</h3>
                 <p>{area.description}</p>
-                <span className="explore-link">
-                  Check my compliance <IconArrowRight />
+                <span className="home-area-link">
+                  Does this apply to me? <IconArrowRight />
                 </span>
               </Link>
             ))}
@@ -198,11 +230,19 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ============ FAQ ============ */}
-      <section className="section">
-        <div className="container">
-          <div className="section-head">
-            <h2>Frequently asked questions.</h2>
+      {/* FAQ */}
+      <section className="section home-faq">
+        <div className="container home-faq-grid">
+          <div className="home-faq-side">
+            <h2>Questions people ask</h2>
+            <div className="home-photo home-photo-wide">
+              <Image
+                src="/images/founder-laptop-win.jpg"
+                alt="A business owner celebrating at her laptop"
+                fill
+                sizes="(max-width: 900px) 90vw, 380px"
+              />
+            </div>
           </div>
           <div className="faq-list">
             {FAQ.map((item) => (
@@ -218,29 +258,27 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* ============ Final CTA ============ */}
+      {/* Final call to action */}
       <section className="section">
         <div className="container">
-          <Reveal>
-            <div className="cta-island">
-              <span className="eyebrow" style={{ background: "rgba(255,255,255,0.14)", color: "#f4a340" }}>
-                Get started
-              </span>
-              <h2 className="display-heading">
-                Know what <em>actually applies</em> to your business.
-              </h2>
-              <p style={{ maxWidth: "48ch", margin: "0.75rem auto 2rem" }}>
-                A few minutes of questions, a clearer picture of your
-                compliance position. No account needed to start.
-              </p>
-              <div className="cta-row" style={{ justifyContent: "center" }}>
-                <Link href="/assessment" className="btn btn-primary btn-lg">
-                  Check My Compliance
-                  <IconArrowRight className="btn-arrow" />
-                </Link>
-              </div>
+          <div className="home-final">
+            <div className="home-final-copy">
+              <h2>Find out where your business stands today.</h2>
+              <p>It takes a few minutes and costs nothing. You&apos;ll know what to file, and when.</p>
+              <Link href="/assessment" className="btn btn-lg home-btn-orange">
+                Check my business
+                <IconArrowRight className="btn-arrow" />
+              </Link>
             </div>
-          </Reveal>
+            <div className="home-final-photo">
+              <Image
+                src="/images/owner-celebrating.jpg"
+                alt="A business owner celebrating in front of his laptop"
+                fill
+                sizes="(max-width: 900px) 90vw, 420px"
+              />
+            </div>
+          </div>
         </div>
       </section>
     </main>

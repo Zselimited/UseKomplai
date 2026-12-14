@@ -250,6 +250,17 @@ export function IconClock({ className }: IconProps) {
   );
 }
 
+export function IconDashboard({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <rect x="4" y="4" width="7" height="8" rx="1.6" />
+      <rect x="13" y="4" width="7" height="5" rx="1.6" />
+      <rect x="4" y="14" width="7" height="6" rx="1.6" />
+      <rect x="13" y="11" width="7" height="9" rx="1.6" />
+    </svg>
+  );
+}
+
 export function IconHome({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden="true">

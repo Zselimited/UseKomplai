@@ -10,7 +10,7 @@ export default function Footer() {
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-rulla-white.png" alt="Rulla" className="brand-logo" />
             </Link>
-            <p>Business compliance, made simpler.</p>
+            <p>Compliance dates and reminders for Nigerian businesses.</p>
           </div>
 
           <div>

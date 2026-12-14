@@ -6,7 +6,12 @@ export const metadata: Metadata = {
   title: "Reset your password | Rulla",
 };
 
-export default function ForgotPasswordPage() {
+export default async function ForgotPasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
   return (
     <main className="auth-split">
       <div className="auth-split-visual">
@@ -28,7 +33,7 @@ export default function ForgotPasswordPage() {
           <p className="muted">
             Enter the email on your account and we&apos;ll send a reset link.
           </p>
-          <ForgotPasswordForm />
+          <ForgotPasswordForm linkFailed={error === "link_expired"} />
         </div>
       </div>
     </main>
