@@ -80,11 +80,19 @@ function CacRow({ item, reviewerId }: { item: CacCheckItem; reviewerId: string }
         cac_check_note: note,
       })
       .eq("id", item.businessId);
-    setBusy(false);
     if (updateError) {
+      setBusy(false);
       setError(updateError.message);
       return;
     }
+    // Email the business about the decision. A failed email never blocks
+    // the decision itself.
+    await fetch("/api/admin/cac-notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ businessId: item.businessId }),
+    }).catch(() => null);
+    setBusy(false);
     router.refresh();
   }
 

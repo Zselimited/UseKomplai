@@ -13,7 +13,7 @@ import {
 import { assessmentAnswersToEvaluationInput } from "@/lib/complianceEngine";
 import { supabase } from "@/lib/supabase/client";
 import { getUserBusiness } from "@/lib/supabase/queries";
-import { IconArrowRight, IconCheckCircle } from "@/components/icons";
+import { IconCheckCircle } from "@/components/icons";
 import { isValidCacNumber, normalizeCacNumber } from "@/lib/cac";
 import { cacNumberTaken, requestCacCheck } from "@/lib/cacLookup";
 
@@ -271,7 +271,6 @@ export default function AssessmentFlow() {
             disabled={!isAnswered(currentQuestion, answers)}
           >
             {isLast ? "See my assessment" : "Continue"}
-            <IconArrowRight className="btn-arrow" />
           </button>
         )}
       </div>
@@ -309,7 +308,6 @@ export default function AssessmentFlow() {
           <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
             <Link href="/signup?next=/onboarding" className="btn btn-primary btn-lg">
               Create Free Account
-              <IconArrowRight className="btn-arrow" />
             </Link>
             <Link href="/login?next=/onboarding" className="btn btn-outline btn-lg">
               Log in

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Modal from "@/components/Modal";
 import { FEEDBACK_FORM_EMBED_URL } from "@/lib/links";
-import { IconArrowRight, IconMessageQuestion, IconStar, IconCheckCircle } from "@/components/icons";
+import { IconMessageQuestion, IconStar, IconCheckCircle } from "@/components/icons";
 
 // Feedback prompt for the test run. Pops up shortly after someone arrives
 // in the app, then again every few minutes while they're using it, until
@@ -164,7 +164,6 @@ export default function FeedbackPrompt() {
             }}
           >
             Give feedback
-            <IconArrowRight className="btn-arrow" />
           </button>
           <button type="button" className="btn btn-ghost" onClick={close}>
             Maybe later

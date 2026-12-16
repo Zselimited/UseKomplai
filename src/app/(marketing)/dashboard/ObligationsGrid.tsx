@@ -4,7 +4,7 @@ import { type AreaVerdict, type ObligationStatus } from "@/lib/complianceEngine"
 import type { TrackerState } from "@/lib/filingSchedule";
 import FilingTracker from "./FilingTracker";
 import { buildOfficerSupportLink, type OfficerContact } from "@/lib/whatsapp";
-import { IconCheckCircle, IconAlertCircle, IconHelpCircle, IconArrowRight } from "@/components/icons";
+import { IconCheckCircle, IconAlertCircle, IconHelpCircle } from "@/components/icons";
 import Modal from "@/components/Modal";
 import QuickAnswerForm, { type QuickAnswerValues } from "./QuickAnswerForm";
 
@@ -79,7 +79,6 @@ export function ObligationDetailModal({
             </p>
             <a href={officerLink} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-officer">
               Register my business with Rulla
-              <IconArrowRight className="btn-arrow" />
             </a>
           </div>
         )}
@@ -114,7 +113,6 @@ export function ObligationDetailModal({
             <div className="modal-action-buttons">
               <a href={officerLink} target="_blank" rel="noopener noreferrer" className="btn-action btn-action-officer">
                 Speak to a Rulla Officer
-                <IconArrowRight className="btn-arrow" />
               </a>
             </div>
           </>

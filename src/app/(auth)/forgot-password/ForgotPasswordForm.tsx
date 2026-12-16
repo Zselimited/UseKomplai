@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
-import { IconMail, IconArrowRight } from "@/components/icons";
+import { IconMail } from "@/components/icons";
 
 function friendlyError(message: string): string {
   if (/rate limit|too many|seconds/i.test(message)) {
@@ -76,7 +76,6 @@ export default function ForgotPasswordForm({ linkFailed = false }: { linkFailed?
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
           {submitting ? "Sending..." : "Send reset link"}
-          <IconArrowRight className="btn-arrow" />
         </button>
       </form>
 

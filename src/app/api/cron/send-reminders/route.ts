@@ -1,94 +1,126 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { computeTracker, isTrackedCode, todayInLagos, type FilingRecord } from "@/lib/filingSchedule";
+import { formatDate, todayInLagos } from "@/lib/filingSchedule";
 import { COMPLIANCE_AREAS } from "@/lib/complianceAreas";
+import { loadBusinessDeadlines, loadRecipients, type BusinessDeadlines, type DeadlineItem } from "@/lib/businessDeadlines";
+import { emailButton, emailLayout, escapeHtml, sendEmail, siteUrl } from "@/lib/email";
 
-// Runs daily (see vercel.json). For every business with at least one
-// likely_applicable obligation that has a confirmed next due date, sends
-// an email at three thresholds, 7 days out, 1 day out, and due today -
-// each exactly once per (business, rule, due date), enforced by
-// reminder_log's unique constraint rather than by trusting the cron
-// schedule to run perfectly.
+// Runs daily at 8am Lagos time (see vercel.json). For every business and
+// every person who gets its emails (members plus extra addresses):
+//  - deadline reminders 7 days before, the day before and on the day
+//  - an overdue alert the day after a missed deadline, then once a week
+//    for up to 9 weeks
+//  - on Mondays, one summary of the week ahead
+// Each email is written to reminder_log BEFORE it is sent; the unique
+// constraint there means a person can never get the same email twice,
+// even if the job runs twice or fails halfway.
 
 export const dynamic = "force-dynamic";
+export const maxDuration = 300;
 
-type Threshold = { key: "soon_7d" | "soon_1d" | "due_today"; maxDays: number };
+const MAX_OVERDUE_WEEKS = 8;
 
-const THRESHOLDS: Threshold[] = [
-  { key: "due_today", maxDays: 0 },
-  { key: "soon_1d", maxDays: 1 },
-  { key: "soon_7d", maxDays: 7 },
-];
+const ruleNameByCode = new Map<string, string>(COMPLIANCE_AREAS.map((a) => [a.code, a.name]));
+const nameOf = (code: string) => ruleNameByCode.get(code) ?? code;
 
-function thresholdLabel(key: Threshold["key"]): string {
-  if (key === "due_today") return "due today";
-  if (key === "soon_1d") return "due tomorrow";
-  return "due within a week";
+function sleep(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function sendReminderEmail(args: {
-  to: string;
-  businessName: string;
-  ruleCode: string;
-  ruleName: string;
-  dueDate: Date;
-  daysUntil: number;
-  periodLabel: string;
-  estimated: boolean;
-}) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) {
-    throw new Error("Missing RESEND_API_KEY");
-  }
+function whenPhrase(days: number): string {
+  if (days === 0) return "today";
+  if (days === 1) return "tomorrow";
+  return `in ${days} days`;
+}
 
-  const from = process.env.REMINDER_FROM_EMAIL || "Rulla <onboarding@resend.dev>";
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL;
-  const dueDateLabel = args.dueDate.toLocaleDateString("en-NG", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+const FOOTER = "You're getting this because this email is set to receive alerts for this business on Rulla.";
 
-  const whenPhrase =
-    args.daysUntil === 0
-      ? "today"
-      : args.daysUntil === 1
-        ? "tomorrow"
-        : `in ${args.daysUntil} days`;
-
+function reminderEmail(businessName: string, item: DeadlineItem) {
+  const { tracker, code } = item;
+  const days = tracker.daysUntilNext;
+  const due = `${formatDate(tracker.next.dueDate)}${tracker.estimated ? ", estimated date" : ""}`;
   const subject =
-    args.daysUntil === 0
-      ? `Due today: ${args.ruleCode} filing for ${args.businessName}`
-      : `${args.ruleCode} filing due ${whenPhrase} | ${args.businessName}`;
+    days === 0 ? `Due today: ${code} for ${businessName}` : `${code} due ${whenPhrase(days)} | ${businessName}`;
+  const html = emailLayout(
+    `<p style="margin:0 0 14px">Hello,</p>
+     <p style="margin:0 0 14px">The <strong>${escapeHtml(nameOf(code))}</strong> filing for
+     <strong>${escapeHtml(tracker.next.label)}</strong> is due <strong>${whenPhrase(days)}</strong> (${escapeHtml(due)})
+     for <strong>${escapeHtml(businessName)}</strong>.</p>
+     <p style="margin:0 0 20px">Once it's filed, mark it as filed on Rulla and we'll remind you about the next one.</p>
+     ${emailButton("Open my dashboard", `${siteUrl()}/dashboard`)}`,
+    FOOTER
+  );
+  const text = [
+    `The ${nameOf(code)} filing for ${tracker.next.label} is due ${whenPhrase(days)} (${due}) for ${businessName}.`,
+    "Once it's filed, mark it as filed on Rulla and we'll remind you about the next one.",
+    `${siteUrl()}/dashboard`,
+  ].join("\n\n");
+  return { subject, html, text };
+}
 
-  const html = `
-    <p>Hi,</p>
-    <p>Your <strong>${args.ruleName}</strong> (${args.ruleCode}) filing for
-    <strong>${args.periodLabel}</strong> for <strong>${args.businessName}</strong> is due
-    <strong>${whenPhrase}</strong> (${dueDateLabel}${args.estimated ? ", estimated date" : ""}).</p>
-    <p>Once you've filed, mark it as filed on your Rulla dashboard and we'll remind you about the next one.</p>
-    ${siteUrl ? `<p><a href="${siteUrl}/dashboard">View your dashboard</a></p>` : ""}
-    <p style="color:#667085;font-size:12px">
-      This is an informational reminder, not professional tax or legal
-      advice. Confirm exact requirements with the Nigeria Revenue Service,
-      the Corporate Affairs Commission, or a professional before relying
-      on it.
-    </p>
-  `;
+function overdueEmail(businessName: string, item: DeadlineItem) {
+  const { tracker, code } = item;
+  const late = -tracker.daysUntilNext;
+  const more = tracker.overdueCount > 1 ? ` It's the oldest of ${tracker.overdueCount} ${code} filings not marked as filed yet.` : "";
+  const subject = `Overdue: ${code} for ${tracker.next.label} | ${businessName}`;
+  const html = emailLayout(
+    `<p style="margin:0 0 14px">Hello,</p>
+     <p style="margin:0 0 14px">The <strong>${escapeHtml(nameOf(code))}</strong> filing for
+     <strong>${escapeHtml(tracker.next.label)}</strong> was due on <strong>${escapeHtml(formatDate(tracker.next.dueDate))}</strong>,
+     ${late} day${late === 1 ? "" : "s"} ago, and it isn't marked as filed on Rulla.${escapeHtml(more)}</p>
+     <p style="margin:0 0 14px">Late filings can attract penalties, so it's worth sorting out soon.</p>
+     <p style="margin:0 0 20px">Already filed it? Mark it as filed on your dashboard and these alerts stop.</p>
+     ${emailButton("Open my dashboard", `${siteUrl()}/dashboard`)}`,
+    FOOTER
+  );
+  const text = [
+    `The ${nameOf(code)} filing for ${tracker.next.label} was due on ${formatDate(tracker.next.dueDate)}, ${late} day${late === 1 ? "" : "s"} ago, and it isn't marked as filed on Rulla.${more}`,
+    "Late filings can attract penalties, so it's worth sorting out soon.",
+    "Already filed it? Mark it as filed on your dashboard and these alerts stop.",
+    `${siteUrl()}/dashboard`,
+  ].join("\n\n");
+  return { subject, html, text };
+}
 
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ from, to: args.to, subject, html }),
-  });
+function summaryEmail(b: BusinessDeadlines) {
+  const overdue = b.items.filter((i) => i.tracker.daysUntilNext < 0);
+  const soon = b.items.filter((i) => i.tracker.daysUntilNext >= 0 && i.tracker.daysUntilNext <= 14);
+  const later = b.items.filter((i) => i.tracker.daysUntilNext > 14);
 
-  if (!res.ok) {
-    const text = await res.text().catch(() => "");
-    throw new Error(`Resend API error ${res.status}: ${text}`);
-  }
+  const parts: string[] = [];
+  if (overdue.length) parts.push(`${overdue.length} overdue`);
+  if (soon.length) parts.push(`${soon.length} due in the next 2 weeks`);
+  const subject = parts.length ? `Your week: ${parts.join(", ")} | ${b.businessName}` : `All clear this week | ${b.businessName}`;
+
+  const line = (i: DeadlineItem, note: string) =>
+    `<li style="margin:0 0 6px"><strong>${escapeHtml(nameOf(i.code))}</strong> (${escapeHtml(i.tracker.next.label)}): ${escapeHtml(note)}</li>`;
+  const section = (title: string, color: string, items: string[]) =>
+    items.length
+      ? `<p style="margin:18px 0 6px;font-weight:700;color:${color}">${title}</p><ul style="margin:0;padding-left:18px">${items.join("")}</ul>`
+      : "";
+
+  const html = emailLayout(
+    `<p style="margin:0 0 6px">Good morning,</p>
+     <p style="margin:0">Here's where <strong>${escapeHtml(b.businessName)}</strong> stands this week.</p>
+     ${section("Overdue", "#b42318", overdue.map((i) => line(i, `was due ${formatDate(i.tracker.next.dueDate)}`)))}
+     ${section("Due in the next 2 weeks", "#cc4e00", soon.map((i) => line(i, `due ${formatDate(i.tracker.next.dueDate)}${i.tracker.estimated ? " (estimated)" : ""}`)))}
+     ${section("Coming up later", "#322a72", later.map((i) => line(i, `due ${formatDate(i.tracker.next.dueDate)}`)))}
+     ${!overdue.length && !soon.length ? `<p style="margin:18px 0 0">Nothing needs your attention this week.</p>` : ""}
+     <p style="margin:22px 0 0">${emailButton("Open my dashboard", `${siteUrl()}/dashboard`)}</p>`,
+    "You get this summary every Monday. " + FOOTER
+  );
+  const textLine = (i: DeadlineItem, note: string) => `- ${nameOf(i.code)} (${i.tracker.next.label}): ${note}`;
+  const text = [
+    `Here's where ${b.businessName} stands this week.`,
+    overdue.length ? "Overdue:\n" + overdue.map((i) => textLine(i, `was due ${formatDate(i.tracker.next.dueDate)}`)).join("\n") : "",
+    soon.length ? "Due in the next 2 weeks:\n" + soon.map((i) => textLine(i, `due ${formatDate(i.tracker.next.dueDate)}`)).join("\n") : "",
+    later.length ? "Coming up later:\n" + later.map((i) => textLine(i, `due ${formatDate(i.tracker.next.dueDate)}`)).join("\n") : "",
+    !overdue.length && !soon.length ? "Nothing needs your attention this week." : "",
+    `${siteUrl()}/dashboard`,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  return { subject, html, text };
 }
 
 export async function GET(request: NextRequest) {
@@ -101,160 +133,81 @@ export async function GET(request: NextRequest) {
   }
 
   const admin = createSupabaseAdminClient();
-  const today = new Date();
-  const ruleNameByCode = new Map<string, string>(COMPLIANCE_AREAS.map((a) => [a.code, a.name]));
+  const todayIso = todayInLagos(new Date());
+  const isMonday = new Date(`${todayIso}T00:00:00Z`).getUTCDay() === 1;
 
-  const { data: obligationRows, error: obligationsError } = await admin
-    .from("business_obligations")
-    .select("business_id, compliance_rules!inner(rule_code)")
-    .in("applicability_status", ["likely_applicable", "needs_review"])
-    .eq("is_active", true);
-
-  if (obligationsError) {
-    return NextResponse.json({ error: obligationsError.message }, { status: 500 });
+  let businesses: BusinessDeadlines[];
+  try {
+    businesses = await loadBusinessDeadlines(admin, todayIso);
+  } catch (err) {
+    return NextResponse.json({ error: err instanceof Error ? err.message : String(err) }, { status: 500 });
   }
-
-  type ObligationRow = { business_id: string; compliance_rules: { rule_code: string } | { rule_code: string }[] };
-  const rows = (obligationRows ?? []) as ObligationRow[];
-
-  if (rows.length === 0) {
-    return NextResponse.json({ sent: 0, checked: 0, errors: [] });
-  }
-
-  const businessIds = [...new Set(rows.map((r) => r.business_id))];
-
-  const [{ data: businesses, error: businessesError }, { data: members, error: membersError }] = await Promise.all([
-    admin.from("businesses").select("id, legal_name, business_type").in("id", businessIds),
-    admin.from("business_members").select("business_id, user_id").in("business_id", businessIds),
-  ]);
-
-  if (businessesError) return NextResponse.json({ error: businessesError.message }, { status: 500 });
-  if (membersError) return NextResponse.json({ error: membersError.message }, { status: 500 });
-
-  const userIds = [...new Set((members ?? []).map((m) => m.user_id))];
-  const { data: profiles, error: profilesError } = await admin
-    .from("profiles")
-    .select("id, email")
-    .in("id", userIds);
-
-  if (profilesError) return NextResponse.json({ error: profilesError.message }, { status: 500 });
-
-  // Filing tracker data. Tolerates the filing_records migration not having
-  // been run yet: reminders then fall back to the standard schedule.
-  const [{ data: recordRows }, { data: fyeRows }] = await Promise.all([
-    admin.from("filing_records").select("id, business_id, rule_code, period_end, filed_at, reference").in("business_id", businessIds),
-    admin.from("business_profiles").select("business_id, financial_year_end_month").in("business_id", businessIds),
-  ]);
-  const recordsByBusiness = new Map<string, FilingRecord[]>();
-  for (const r of (recordRows ?? []) as { id: string; business_id: string; rule_code: string; period_end: string; filed_at: string; reference: string | null }[]) {
-    const list = recordsByBusiness.get(r.business_id) ?? [];
-    list.push({ id: r.id, ruleCode: r.rule_code, periodEnd: r.period_end, filedAt: r.filed_at, reference: r.reference, proofStatus: "none", proofPath: null, reviewNote: null });
-    recordsByBusiness.set(r.business_id, list);
-  }
-  const fyeByBusiness = new Map(
-    ((fyeRows ?? []) as { business_id: string; financial_year_end_month: number | null }[]).map((r) => [r.business_id, r.financial_year_end_month])
+  const recipients = await loadRecipients(
+    admin,
+    businesses.map((b) => b.businessId)
   );
-  const todayIso = todayInLagos(today);
 
-  const businessById = new Map((businesses ?? []).map((b) => [b.id, b]));
-  const emailByUserId = new Map((profiles ?? []).map((p) => [p.id, p.email]));
-  const memberEmailsByBusinessId = new Map<string, string[]>();
-  for (const m of members ?? []) {
-    const email = emailByUserId.get(m.user_id);
-    if (!email) continue;
-    const list = memberEmailsByBusinessId.get(m.business_id) ?? [];
-    list.push(email);
-    memberEmailsByBusinessId.set(m.business_id, list);
-  }
-
-  let checked = 0;
   let sent = 0;
+  let skipped = 0;
   const errors: string[] = [];
 
-  for (const row of rows) {
-    const ruleCodeRelation = row.compliance_rules;
-    const ruleCode = Array.isArray(ruleCodeRelation) ? ruleCodeRelation[0]?.rule_code : ruleCodeRelation?.rule_code;
-    if (!ruleCode) continue;
+  /** Claims the log row, sends, and frees the claim if sending fails. */
+  async function deliver(
+    businessId: string,
+    ruleCode: string,
+    dueDate: string,
+    threshold: string,
+    to: string,
+    email: { subject: string; html: string; text: string }
+  ) {
+    const { data: claimed, error: claimError } = await admin
+      .from("reminder_log")
+      .insert({ business_id: businessId, rule_code: ruleCode, due_date: dueDate, threshold, sent_to: to })
+      .select("id")
+      .maybeSingle();
+    if (claimError || !claimed) {
+      skipped++; // already sent, or this kind of email isn't enabled in the database yet
+      return;
+    }
+    const result = await sendEmail({ to, ...email });
+    if (result.ok) {
+      sent++;
+    } else {
+      await admin.from("reminder_log").delete().eq("id", claimed.id);
+      errors.push(`${ruleCode} ${threshold} to ${to}: ${result.error}`);
+    }
+    await sleep(600); // stay under Resend's rate limit
+  }
 
-    const business = businessById.get(row.business_id);
-    if (!business) continue;
+  for (const b of businesses) {
+    const people = recipients.get(b.businessId) ?? [];
+    if (people.length === 0 || b.items.length === 0) continue;
 
-    if (!isTrackedCode(ruleCode)) continue;
-    // Skip CIT until the business has told us its financial year end;
-    // without it the due date would be a guess.
-    const fyeMonth = fyeByBusiness.get(row.business_id) ?? null;
-    if (ruleCode === "CIT" && fyeMonth === null) continue;
-    const tracker = computeTracker(ruleCode, recordsByBusiness.get(row.business_id) ?? [], todayIso, {
-      businessType: business.business_type,
-      financialYearEndMonth: fyeMonth,
-    });
-    const due = {
-      nextDueDate: new Date(`${tracker.next.dueDate}T00:00:00Z`),
-      daysUntil: tracker.daysUntilNext,
-    };
-    if (due.daysUntil < 0) continue;
+    for (const item of b.items) {
+      const days = item.tracker.daysUntilNext;
+      const dueDate = item.tracker.next.dueDate;
 
-    checked++;
-    const emails = memberEmailsByBusinessId.get(row.business_id) ?? [];
-    if (emails.length === 0) continue;
-
-    for (const threshold of THRESHOLDS) {
-      if (due.daysUntil > threshold.maxDays) continue;
-
-      const dueDateStr = due.nextDueDate.toISOString().slice(0, 10);
-
-      for (const email of emails) {
-        // The unique constraint on reminder_log is the real de-dupe guard -
-        // this check-then-insert just avoids a pointless Resend call when
-        // we already know it was sent.
-        const { data: existing } = await admin
-          .from("reminder_log")
-          .select("id")
-          .eq("business_id", row.business_id)
-          .eq("rule_code", ruleCode)
-          .eq("due_date", dueDateStr)
-          .eq("threshold", threshold.key)
-          .eq("sent_to", email)
-          .maybeSingle();
-
-        if (existing) continue;
-
-        try {
-          await sendReminderEmail({
-            to: email,
-            businessName: business.legal_name,
-            ruleCode,
-            ruleName: ruleNameByCode.get(ruleCode) ?? ruleCode,
-            dueDate: due.nextDueDate,
-            daysUntil: due.daysUntil,
-            periodLabel: tracker.next.label,
-            estimated: tracker.estimated,
-          });
-
-          await admin.from("reminder_log").insert({
-            business_id: row.business_id,
-            rule_code: ruleCode,
-            due_date: dueDateStr,
-            threshold: threshold.key,
-            sent_to: email,
-          });
-
-          sent++;
-        } catch (err) {
-          errors.push(
-            `${business.legal_name} / ${ruleCode} / ${thresholdLabel(threshold.key)} / ${email}: ${
-              err instanceof Error ? err.message : String(err)
-            }`
-          );
+      let threshold: string | null = null;
+      let email: { subject: string; html: string; text: string } | null = null;
+      if (days >= 0 && days <= 7) {
+        threshold = days === 0 ? "due_today" : days <= 1 ? "soon_1d" : "soon_7d";
+        email = reminderEmail(b.businessName, item);
+      } else if (days < 0) {
+        const week = Math.floor((-days - 1) / 7);
+        if (week <= MAX_OVERDUE_WEEKS) {
+          threshold = `overdue_w${week}`;
+          email = overdueEmail(b.businessName, item);
         }
       }
+      if (!threshold || !email) continue;
+      for (const to of people) await deliver(b.businessId, item.code, dueDate, threshold, to, email);
+    }
 
-      // Only the nearest crossed threshold should fire per run, e.g. if
-      // daysUntil is 0, don't also re-check soon_1d/soon_7d for the same
-      // due date (they're either already logged or would be redundant).
-      break;
+    if (isMonday) {
+      const email = summaryEmail(b);
+      for (const to of people) await deliver(b.businessId, "SUMMARY", todayIso, "weekly_summary", to, email);
     }
   }
 
-  return NextResponse.json({ checked, sent, errors });
+  return NextResponse.json({ businesses: businesses.length, sent, skipped, errors });
 }

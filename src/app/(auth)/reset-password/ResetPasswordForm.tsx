@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase/client";
-import { IconLock, IconEye, IconEyeOff, IconArrowRight } from "@/components/icons";
+import { IconLock, IconEye, IconEyeOff } from "@/components/icons";
 
 export default function ResetPasswordForm() {
   const router = useRouter();
@@ -70,7 +70,6 @@ export default function ResetPasswordForm() {
 
       <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
         {submitting ? "Updating..." : "Update password"}
-        <IconArrowRight className="btn-arrow" />
       </button>
     </form>
   );

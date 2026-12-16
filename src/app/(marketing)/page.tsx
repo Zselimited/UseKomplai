@@ -91,7 +91,6 @@ export default function HomePage() {
             <div className="home-cta-row">
               <Link href="/assessment" className="btn btn-lg home-btn-orange">
                 Check my business
-                <IconArrowRight className="btn-arrow" />
               </Link>
               <Link href="/#how-it-works" className="btn btn-lg home-btn-ghost">
                 How it works
@@ -177,7 +176,6 @@ export default function HomePage() {
             </ol>
             <Link href="/assessment" className="btn btn-primary btn-lg">
               Start the check
-              <IconArrowRight className="btn-arrow" />
             </Link>
           </div>
           <div className="home-photo home-photo-tall">
@@ -201,7 +199,6 @@ export default function HomePage() {
           <p>Sorting it out early costs far less than sorting it out after the penalties.</p>
           <Link href="/assessment" className="btn btn-lg home-btn-orange">
             Check my business
-            <IconArrowRight className="btn-arrow" />
           </Link>
         </div>
       </section>
@@ -267,7 +264,6 @@ export default function HomePage() {
               <p>It takes a few minutes and costs nothing. You&apos;ll know what to file, and when.</p>
               <Link href="/assessment" className="btn btn-lg home-btn-orange">
                 Check my business
-                <IconArrowRight className="btn-arrow" />
               </Link>
             </div>
             <div className="home-final-photo">

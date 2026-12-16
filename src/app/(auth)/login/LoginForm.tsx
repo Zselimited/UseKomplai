@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
-import { IconMail, IconLock, IconEye, IconEyeOff, IconArrowRight } from "@/components/icons";
+import { IconMail, IconLock, IconEye, IconEyeOff } from "@/components/icons";
 
 export default function LoginForm({ next }: { next: string }) {
   const router = useRouter();
@@ -87,7 +87,6 @@ export default function LoginForm({ next }: { next: string }) {
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
           {submitting ? "Logging in..." : "Log in"}
-          <IconArrowRight className="btn-arrow" />
         </button>
       </form>
 

@@ -1,4 +1,4 @@
-import { IconWhatsApp, IconArrowRight } from "@/components/icons";
+import { IconWhatsApp } from "@/components/icons";
 import { buildOfficerSupportLink, type OfficerContact } from "@/lib/whatsapp";
 
 export default function OfficerCard({ contact }: { contact: OfficerContact }) {
@@ -20,7 +20,6 @@ export default function OfficerCard({ contact }: { contact: OfficerContact }) {
 
       <span className="officer-card-cta">
         Chat now
-        <IconArrowRight className="btn-arrow" />
       </span>
     </a>
   );

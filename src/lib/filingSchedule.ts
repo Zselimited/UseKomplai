@@ -226,3 +226,27 @@ export function computeTracker(
     defaultChoice,
   };
 }
+
+/**
+ * Deadlines from `today` onwards for roughly the next year, soonest first.
+ * Used by the calendar feed. Includes the tracker's next period even if
+ * its date has passed, so an overdue filing still shows in the calendar.
+ */
+export function upcomingPeriods(code: TrackedCode, today: string, opts: ScheduleOptions, next?: Period): Period[] {
+  const { y, m } = parts(today);
+  const ends: string[] = [];
+  if (cadenceOf(code) === "monthly") {
+    for (let i = -2; i <= 12; i++) ends.push(lastDayOfMonth(y, m + i));
+  } else if (code === "CIT") {
+    const fye = (opts.financialYearEndMonth ?? 12) - 1;
+    for (let yr = y - 1; yr <= y + 1; yr++) ends.push(lastDayOfMonth(yr, fye));
+  } else {
+    for (let yr = y - 1; yr <= y + 1; yr++) ends.push(iso(yr, 11, 31));
+  }
+  const horizon = iso(y + 1, m, parts(today).d);
+  const list = ends
+    .map((end) => periodFor(code, end, opts))
+    .filter((p) => p.dueDate >= today && p.dueDate <= horizon);
+  if (next && !list.some((p) => p.periodEnd === next.periodEnd)) list.unshift(next);
+  return list.sort((a, b) => (a.dueDate < b.dueDate ? -1 : 1));
+}

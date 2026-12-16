@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { supabase } from "@/lib/supabase/client";
-import { IconMail, IconLock, IconEye, IconEyeOff, IconArrowRight, IconUser } from "@/components/icons";
+import { IconMail, IconLock, IconEye, IconEyeOff, IconUser } from "@/components/icons";
 
 export default function SignupForm({ next }: { next: string }) {
   const router = useRouter();
@@ -123,7 +123,6 @@ export default function SignupForm({ next }: { next: string }) {
 
         <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={submitting}>
           {submitting ? "Creating account..." : "Sign up"}
-          <IconArrowRight className="btn-arrow" />
         </button>
       </form>
 

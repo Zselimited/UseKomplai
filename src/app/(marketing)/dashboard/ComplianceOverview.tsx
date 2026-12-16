@@ -303,7 +303,6 @@ export default function ComplianceOverview({
               className="btn-action btn-action-officer"
             >
               Register with Rulla
-              <IconArrowRight className="btn-arrow" />
             </a>
           </section>
         )}
